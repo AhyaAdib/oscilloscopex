@@ -83,11 +83,23 @@ func _setup_pulse_pool() -> void:
 		add_child(pm)
 		_pulse_pool.append(pm)
 
+func _clear_baked_textures(node: Node) -> void:
+	for ch in node.get_children():
+		if ch is MeshInstance3D:
+			var m := (ch as MeshInstance3D).material_override as StandardMaterial3D
+			if m != null:
+				m.albedo_texture = null
+		_clear_baked_textures(ch)
+
 func _setup_crt_physics_internals() -> void:
 	var crt_rec: Dictionary = _part_map.get(24, {})
 	if crt_rec.is_empty():
 		return
 	var crt_node: Node3D = crt_rec["node"]
+	_clear_baked_textures(crt_node)
+	var grat_init: Dictionary = _part_map.get(3, {})
+	if not grat_init.is_empty():
+		_clear_baked_textures(grat_init["node"] as Node3D)
 	var s := ComponentFactory.CAD_SCALE
 
 	var plate_mat := StandardMaterial3D.new()
@@ -136,6 +148,101 @@ func _setup_crt_physics_internals() -> void:
 		crt_screen_trace_bezel_mi.material_override = trace_mat.duplicate()
 		grat_node.add_child(crt_screen_trace_bezel_mi)
 
+
+	# Build Part #50 as dynamic point-to-point leads anchored directly between Driver Boards and CRT X/Y Plates
+	_rebuild_deflection_leads()
+
+func _add_point_to_point_lead(parent: Node3D, pts: Array[Vector3], radius: float, mat: Material, lug_mat: Material) -> void:
+	for i in range(pts.size() - 1):
+		var p0 := pts[i]
+		var p1 := pts[i + 1]
+		var diff := p1 - p0
+		var seg_len := diff.length()
+		if seg_len < 0.0005:
+			continue
+		var dir := diff / seg_len
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = radius
+		cm.bottom_radius = radius
+		cm.height = seg_len
+		cm.radial_segments = 8
+		mi.mesh = cm
+		mi.material_override = mat
+		mi.position = (p0 + p1) * 0.5
+		var up_ref := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
+		var x_axis := up_ref.cross(dir).normalized()
+		var z_axis := dir.cross(x_axis).normalized()
+		mi.basis = Basis(x_axis, dir, z_axis)
+		parent.add_child(mi)
+
+		# Small spherical elbow joint at intermediate bends so corners are seamless
+		if i > 0:
+			var joint := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = radius * 1.15
+			sm.height = radius * 2.3
+			sm.radial_segments = 6
+			sm.rings = 3
+			joint.mesh = sm
+			joint.material_override = mat
+			joint.position = p0
+			parent.add_child(joint)
+
+	# Solder lug right at the exact plate terminal endpoint
+	if pts.size() >= 2:
+		var lug := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(radius * 3.4, radius * 3.4, radius * 3.4)
+		lug.mesh = bm
+		lug.material_override = lug_mat
+		lug.position = pts[pts.size() - 1]
+		parent.add_child(lug)
+
+func _rebuild_deflection_leads() -> void:
+	var p50_rec: Dictionary = _part_map.get(50, {})
+	if p50_rec.is_empty() or crt_y_plate_top == null or crt_x_plate_l == null:
+		return
+	var p50_node: Node3D = p50_rec["node"]
+	for ch in p50_node.get_children():
+		ch.queue_free()
+
+	# Query exact current world positions of the 4 physical deflection plates inside CRT #24
+	var end_y_top := p50_node.to_local(crt_y_plate_top.global_position)
+	var end_y_bot := p50_node.to_local(crt_y_plate_bot.global_position)
+	var end_x_lft := p50_node.to_local(crt_x_plate_l.global_position)
+	var end_x_rgt := p50_node.to_local(crt_x_plate_r.global_position)
+
+	# Query exact current world positions of Vertical Preamp/Driver (#30) & Horizontal Sweep/Driver (#32)
+	var v_drv_rec: Dictionary = _part_map.get(30, _part_map.get(31, {}))
+	var h_drv_rec: Dictionary = _part_map.get(32, _part_map.get(29, {}))
+	var start_v := p50_node.to_local(get_part_visual_world_pos(v_drv_rec)) if not v_drv_rec.is_empty() else Vector3(0.08, 0.02, 0.04)
+	var start_h := p50_node.to_local(get_part_visual_world_pos(h_drv_rec)) if not h_drv_rec.is_empty() else Vector3(0.14, -0.02, 0.06)
+
+	var m_yp := ComponentFactory.make_dual_mat(0xE03131, 0xD9480F, 0.45, 0.15)
+	var m_yn := ComponentFactory.make_dual_mat(0xF76707, 0xE67700, 0.45, 0.15)
+	var m_xp := ComponentFactory.make_dual_mat(0x1C7ED6, 0x1971C2, 0.45, 0.15)
+	var m_xn := ComponentFactory.make_dual_mat(0x0CA678, 0x099268, 0.45, 0.15)
+	var m_au := ComponentFactory.make_dual_mat(0xF59F00, 0xE67700, 0.25, 0.88)
+	var r := 0.0024
+
+	# Y+ (Red): Vertical Driver -> above CRT neck -> exact Y-Top plate center
+	var mid_yp := Vector3(end_y_top.x, end_y_top.y + 0.016, end_y_top.z - 0.015)
+	_add_point_to_point_lead(p50_node, [start_v + Vector3(0, 0.008, 0), mid_yp, end_y_top], r, m_yp, m_au)
+
+	# Y- (Orange): Vertical Driver -> below CRT neck -> exact Y-Bottom plate center
+	var mid_yn := Vector3(end_y_bot.x, end_y_bot.y - 0.016, end_y_bot.z - 0.015)
+	_add_point_to_point_lead(p50_node, [start_v + Vector3(0, -0.008, 0), mid_yn, end_y_bot], r, m_yn, m_au)
+
+	# X+ (Blue): Horizontal Sweep/Driver -> right side of CRT -> exact X-Right plate center
+	var mid_xp := Vector3(end_x_rgt.x + 0.016, end_x_rgt.y, end_x_rgt.z - 0.012)
+	_add_point_to_point_lead(p50_node, [start_h + Vector3(0, 0.008, 0), mid_xp, end_x_rgt], r, m_xp, m_au)
+
+	# X- (Emerald): Horizontal Sweep/Driver -> under CRT neck -> exact X-Left plate center
+	var under_neck := Vector3((end_x_lft.x + end_x_rgt.x) * 0.5, end_y_bot.y - 0.022, end_x_lft.z - 0.012)
+	var mid_xn := Vector3(end_x_lft.x - 0.016, end_x_lft.y, end_x_lft.z - 0.012)
+	_add_point_to_point_lead(p50_node, [start_h + Vector3(0, -0.008, 0), under_neck, mid_xn, end_x_lft], r, m_xn, m_au)
+
 func _make_crt_plate(parent: Node3D, p_name: String, sz: Vector3, pos: Vector3, mat: StandardMaterial3D) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = p_name
@@ -180,7 +287,7 @@ func update_crt_screen_waveform(norm_pts: PackedVector2Array, power_on: bool, is
 			var b2 := norm_pts[i + 1]
 			var p0 := Vector3(a2.x * half_w, a2.y * half_h, z_face)
 			var p1 := Vector3(b2.x * half_w, b2.y * half_h, z_face)
-			for off in [Vector3.ZERO, Vector3(0, thick, 0), Vector3(0, -thick, 0), Vector3(thick, 0, 0)]:
+			for off in [Vector3.ZERO, Vector3(0, thick, 0)]:
 				verts.append(p0 + off)
 				verts.append(p1 + off)
 		var am := ArrayMesh.new()
@@ -270,12 +377,12 @@ func _rebuild_signal_conduit_geometry() -> void:
 
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
-	var p_center: Vector3 = (active_rec["node"] as Node3D).position
+	var p_center: Vector3 = get_part_visual_world_pos(active_rec)
 
 	for uid in in_ids:
 		var urec: Dictionary = _part_map.get(int(uid), {})
 		if not urec.is_empty():
-			var p0: Vector3 = (urec["node"] as Node3D).position
+			var p0: Vector3 = get_part_visual_world_pos(urec)
 			var mid := (p0 + p_center) * 0.5 + Vector3(0.0, 0.055, 0.025)
 			var col := Color(0.98, 0.68, 0.14, 0.92)
 			_append_curve(verts, cols, p0, mid, p_center, col)
@@ -284,7 +391,7 @@ func _rebuild_signal_conduit_geometry() -> void:
 	for did in out_ids:
 		var drec: Dictionary = _part_map.get(int(did), {})
 		if not drec.is_empty():
-			var p2: Vector3 = (drec["node"] as Node3D).position
+			var p2: Vector3 = get_part_visual_world_pos(drec)
 			var mid := (p_center + p2) * 0.5 + Vector3(0.0, 0.055, 0.025)
 			var col := Color(0.14, 0.88, 0.58, 0.92)
 			_append_curve(verts, cols, p_center, mid, p2, col)
@@ -330,12 +437,28 @@ func _animate_pulse_pool(power_on: bool) -> void:
 		pm.position = p0.lerp(mid, _flow_phase).lerp(mid.lerp(p2, _flow_phase), _flow_phase)
 		(pm.material_override as StandardMaterial3D).albedo_color = c["col"]
 
+
+func get_part_visual_world_pos(rec: Dictionary) -> Vector3:
+	var n: Node3D = rec["node"]
+	if rec.has("local_mesh_center"):
+		return n.to_global(rec["local_mesh_center"])
+	var sum := Vector3.ZERO
+	var count := 0
+	for ch in n.get_children():
+		if ch is MeshInstance3D and ch.name != "CRTElectronBeam" and ch.name != "CRTScreenPhosphorTrace":
+			sum += (ch as Node3D).position
+			count += 1
+	var local_c := (sum / float(count)) if count > 0 else Vector3.ZERO
+	rec["local_mesh_center"] = local_c
+	return n.to_global(local_c)
+
 func apply_explosion_factor(factor: float) -> void:
 	explode_factor = clampf(factor, 0.0, 1.0)
 	for rec in part_records:
 		var n: Node3D = rec["node"]
 		n.position = rec["base_pos"] + rec["exp_offset"] * explode_factor
 	_rebuild_guide_lines()
+	_rebuild_deflection_leads()
 	_conduits_dirty = true
 
 func set_guides_visible(vis: bool) -> void:
@@ -389,25 +512,26 @@ func _rebuild_guide_lines() -> void:
 func apply_render_style() -> void:
 	if floor_grid != null:
 		floor_grid.visible = not blueprint_mode
-	# Only dim unrelated parts when a component is actively selected (not on casual mouse-over or initial overview)
-	var has_selection := selected_part_id > 0
+	# Spotlight Current + Upstream + Downstream on BOTH hover and selection; dim all unrelated parts
+	var active_id := selected_part_id if selected_part_id > 0 else hovered_part_id
+	var has_focus := active_id > 0
 	var neighbor_ids := {}
-	if has_selection:
-		var fl := ArchitectureRegistry.get_flow(selected_part_id)
+	if has_focus:
+		var fl := ArchitectureRegistry.get_flow(active_id)
 		for uid in fl.get("in", []):
 			neighbor_ids[int(uid)] = true
 		for did in fl.get("out", []):
 			neighbor_ids[int(did)] = true
 
-	var crt_xray := (selected_part_id in [24, 25, 27, 50, 53]) or (hovered_part_id == 24)
+	var crt_xray := (active_id in [24, 25, 27, 50, 53]) or neighbor_ids.has(24)
 
 	for rec in part_records:
 		var pid: int = rec["id"]
 		var n: Node3D = rec["node"]
-		var is_sel := (pid == selected_part_id)
+		var is_sel := (pid == selected_part_id) or (selected_part_id <= 0 and pid == hovered_part_id)
 		var is_hov := (pid == hovered_part_id)
 		var is_neighbor := neighbor_ids.has(pid)
-		var is_dim := (has_selection and not is_sel and not is_neighbor) or (isolate_selected and has_selection and not is_sel and not is_neighbor)
+		var is_dim := (has_focus and not is_sel and not is_neighbor) or (isolate_selected and has_focus and not is_sel and not is_neighbor)
 		_style_node_recursive(n, pid, is_sel, is_hov, is_neighbor, is_dim, crt_xray)
 
 func _style_node_recursive(node: Node, pid: int, is_sel: bool, is_hov: bool, is_neighbor: bool, is_dim: bool, crt_xray: bool) -> void:

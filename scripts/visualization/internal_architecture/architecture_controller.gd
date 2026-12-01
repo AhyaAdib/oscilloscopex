@@ -17,6 +17,8 @@ var _view_3d_container: Control
 var _sub_viewport: SubViewport
 var _viewport_rect: TextureRect
 var _callout_layer: Control
+var _leader_canvas: Control
+var _leader_segments := []
 var _floating_card: PanelContainer
 var _float_title: Label
 var _float_sub: Label
@@ -66,6 +68,7 @@ var _selected_id := -1
 var _hovered_id := -1
 var _isolate := false
 var _beam_phase := 0.0
+var _anim_accum := 0.0
 
 func build_3d_layer(parent_host: Control) -> Control:
 	_view_3d_container = Control.new()
@@ -100,6 +103,11 @@ func build_3d_layer(parent_host: Control) -> Control:
 	_callout_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_callout_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_view_3d_container.add_child(_callout_layer)
+	_leader_canvas = Control.new()
+	_leader_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_leader_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_leader_canvas.draw.connect(_draw_callout_leaders)
+	_callout_layer.add_child(_leader_canvas)
 
 	_build_left_flow_tree_drawer(_view_3d_container)
 	_build_right_service_inspector(_view_3d_container)
@@ -176,7 +184,7 @@ func _build_floating_part_card(parent: Control) -> void:
 
 	_float_sub = Label.new()
 	_float_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_float_sub.add_theme_font_size_override("font_size", 10)
+	_float_sub.add_theme_font_size_override("font_size", 12)
 	_float_sub.add_theme_color_override("font_color", Color(0.65, 0.78, 0.88))
 	vb.add_child(_float_sub)
 
@@ -360,46 +368,46 @@ func _build_right_service_inspector(parent: Control) -> void:
 	_right_inspector.anchor_right = 1.0
 	_right_inspector.anchor_top = 0.0
 	_right_inspector.anchor_bottom = 1.0
-	_right_inspector.offset_left = -336.0
+	_right_inspector.offset_left = -368.0
 	_right_inspector.offset_right = -10.0
 	_right_inspector.offset_top = 10.0
 	_right_inspector.offset_bottom = -10.0
-	_right_inspector.add_theme_stylebox_override("panel", _make_card_style(Color(0.965, 0.972, 0.984, 0.98), Color(0.78, 0.84, 0.90, 1.0), 10, 12))
+	_right_inspector.add_theme_stylebox_override("panel", _make_card_style(Color(0.065, 0.095, 0.142, 0.97), Color(0.20, 0.42, 0.58, 0.95), 10, 14))
 	parent.add_child(_right_inspector)
 
 	var main_vb := VBoxContainer.new()
 	main_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	main_vb.add_theme_constant_override("separation", 7)
+	main_vb.add_theme_constant_override("separation", 10)
 	_right_inspector.add_child(main_vb)
 
-	# Header Row (always visible inside 326px width)
 	var hdr_hb := HBoxContainer.new()
 	hdr_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main_vb.add_child(hdr_hb)
 	_insp_badge = Label.new()
 	_insp_badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_insp_badge.add_theme_font_size_override("font_size", 11)
-	_insp_badge.add_theme_color_override("font_color", Color(0.02, 0.45, 0.72))
+	_insp_badge.add_theme_font_size_override("font_size", 13)
+	_insp_badge.add_theme_color_override("font_color", Color(0.32, 0.88, 1.0))
 	hdr_hb.add_child(_insp_badge)
 
 	var close_btn := Button.new()
 	close_btn.text = "Close ✕"
+	close_btn.add_theme_font_size_override("font_size", 12)
 	close_btn.pressed.connect(func(): _select_part(-1))
 	hdr_hb.add_child(close_btn)
 
 	_insp_title = Label.new()
 	_insp_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_insp_title.custom_minimum_size = Vector2(290, 0)
-	_insp_title.add_theme_font_size_override("font_size", 14)
-	_insp_title.add_theme_color_override("font_color", Color(0.08, 0.12, 0.18))
+	_insp_title.custom_minimum_size = Vector2(320, 0)
+	_insp_title.add_theme_font_size_override("font_size", 16)
+	_insp_title.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
 	main_vb.add_child(_insp_title)
 
 	_insp_sub = Label.new()
 	_insp_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_insp_sub.custom_minimum_size = Vector2(290, 0)
-	_insp_sub.add_theme_font_size_override("font_size", 11)
-	_insp_sub.add_theme_color_override("font_color", Color(0.32, 0.42, 0.52))
+	_insp_sub.custom_minimum_size = Vector2(320, 0)
+	_insp_sub.add_theme_font_size_override("font_size", 12)
+	_insp_sub.add_theme_color_override("font_color", Color(0.62, 0.78, 0.90))
 	main_vb.add_child(_insp_sub)
 
 	main_vb.add_child(HSeparator.new())
@@ -412,75 +420,73 @@ func _build_right_service_inspector(parent: Control) -> void:
 
 	var body_vb := VBoxContainer.new()
 	body_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body_vb.add_theme_constant_override("separation", 9)
+	body_vb.add_theme_constant_override("separation", 12)
 	scroll.add_child(body_vb)
 
 	var fn_hdr := Label.new()
 	fn_hdr.text = "TECHNICAL FUNCTION & CONSTRUCTION"
-	fn_hdr.add_theme_font_size_override("font_size", 10)
-	fn_hdr.add_theme_color_override("font_color", Color(0.35, 0.45, 0.55))
+	fn_hdr.add_theme_font_size_override("font_size", 11)
+	fn_hdr.add_theme_color_override("font_color", Color(0.35, 0.86, 0.98))
 	body_vb.add_child(fn_hdr)
 
 	_insp_desc = Label.new()
 	_insp_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_insp_desc.custom_minimum_size = Vector2(280, 0)
-	_insp_desc.add_theme_font_size_override("font_size", 11)
-	_insp_desc.add_theme_color_override("font_color", Color(0.16, 0.22, 0.28))
+	_insp_desc.custom_minimum_size = Vector2(310, 0)
+	_insp_desc.add_theme_font_size_override("font_size", 13)
+	_insp_desc.add_theme_color_override("font_color", Color(0.88, 0.93, 0.98))
 	body_vb.add_child(_insp_desc)
 
-	# Circuit Signal & Power Flow Card
 	var flow_card := PanelContainer.new()
-	flow_card.add_theme_stylebox_override("panel", _make_card_style(Color(0.92, 0.945, 0.97, 1.0), Color(0.80, 0.85, 0.91, 1.0), 8, 8))
+	flow_card.add_theme_stylebox_override("panel", _make_card_style(Color(0.048, 0.072, 0.112, 1.0), Color(0.18, 0.34, 0.48, 1.0), 8, 10))
 	body_vb.add_child(flow_card)
 	var f_vb := VBoxContainer.new()
-	f_vb.add_theme_constant_override("separation", 5)
+	f_vb.add_theme_constant_override("separation", 6)
 	flow_card.add_child(f_vb)
 
 	var f_hdr := Label.new()
 	f_hdr.text = "⇅ CIRCUIT SIGNAL & POWER FLOW"
-	f_hdr.add_theme_font_size_override("font_size", 10)
-	f_hdr.add_theme_color_override("font_color", Color(0.15, 0.28, 0.42))
+	f_hdr.add_theme_font_size_override("font_size", 11)
+	f_hdr.add_theme_color_override("font_color", Color(0.35, 0.86, 0.98))
 	f_vb.add_child(f_hdr)
 
 	var up_lbl := Label.new()
 	up_lbl.text = "UPSTREAM (FROM):"
-	up_lbl.add_theme_font_size_override("font_size", 9)
-	up_lbl.add_theme_color_override("font_color", Color(0.72, 0.42, 0.05))
+	up_lbl.add_theme_font_size_override("font_size", 11)
+	up_lbl.add_theme_color_override("font_color", Color(1.0, 0.78, 0.28))
 	f_vb.add_child(up_lbl)
 
 	_insp_upstream_box = VBoxContainer.new()
-	_insp_upstream_box.add_theme_constant_override("separation", 4)
+	_insp_upstream_box.add_theme_constant_override("separation", 5)
 	f_vb.add_child(_insp_upstream_box)
 
 	var dn_lbl := Label.new()
 	dn_lbl.text = "DOWNSTREAM (TO):"
-	dn_lbl.add_theme_font_size_override("font_size", 9)
-	dn_lbl.add_theme_color_override("font_color", Color(0.06, 0.52, 0.34))
+	dn_lbl.add_theme_font_size_override("font_size", 11)
+	dn_lbl.add_theme_color_override("font_color", Color(0.32, 1.0, 0.72))
 	f_vb.add_child(dn_lbl)
 
 	_insp_downstream_box = VBoxContainer.new()
-	_insp_downstream_box.add_theme_constant_override("separation", 4)
+	_insp_downstream_box.add_theme_constant_override("separation", 5)
 	f_vb.add_child(_insp_downstream_box)
 
-	# Service & Calibration Note Amber Box
 	var srv_card := PanelContainer.new()
-	srv_card.add_theme_stylebox_override("panel", _make_card_style(Color(0.99, 0.95, 0.86, 1.0), Color(0.94, 0.72, 0.28, 1.0), 8, 8))
+	srv_card.add_theme_stylebox_override("panel", _make_card_style(Color(0.16, 0.12, 0.05, 0.95), Color(0.88, 0.62, 0.18, 0.90), 8, 10))
 	body_vb.add_child(srv_card)
 	_insp_service = Label.new()
 	_insp_service.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_insp_service.custom_minimum_size = Vector2(275, 0)
-	_insp_service.add_theme_font_size_override("font_size", 11)
-	_insp_service.add_theme_color_override("font_color", Color(0.45, 0.26, 0.04))
+	_insp_service.custom_minimum_size = Vector2(305, 0)
+	_insp_service.add_theme_font_size_override("font_size", 12)
+	_insp_service.add_theme_color_override("font_color", Color(1.0, 0.88, 0.62))
 	srv_card.add_child(_insp_service)
 
-	# Footer Navigation: < Prev | Center | Next > (fits cleanly inside 302px inner width)
 	var nav_hb := HBoxContainer.new()
 	nav_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nav_hb.add_theme_constant_override("separation", 6)
+	nav_hb.add_theme_constant_override("separation", 8)
 	main_vb.add_child(nav_hb)
 
 	var prev_btn := Button.new()
 	prev_btn.text = "← Prev"
+	prev_btn.add_theme_font_size_override("font_size", 12)
 	prev_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prev_btn.pressed.connect(func():
 		var nxt := 55 if _selected_id <= 1 else _selected_id - 1
@@ -491,12 +497,14 @@ func _build_right_service_inspector(parent: Control) -> void:
 
 	var center_btn := Button.new()
 	center_btn.text = "Focus"
+	center_btn.add_theme_font_size_override("font_size", 12)
 	center_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center_btn.pressed.connect(func(): _focus_part_camera(_selected_id))
 	nav_hb.add_child(center_btn)
 
 	var next_btn := Button.new()
 	next_btn.text = "Next →"
+	next_btn.add_theme_font_size_override("font_size", 12)
 	next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	next_btn.pressed.connect(func():
 		var nxt := 1 if _selected_id >= 55 else _selected_id + 1
@@ -586,8 +594,7 @@ func _focus_part_camera(pid: int) -> void:
 		return
 	for rec in _assembly_root.part_records:
 		if int(rec["id"]) == pid:
-			var n: Node3D = rec["node"]
-			_goal_target = n.position
+			_goal_target = _assembly_root.get_part_visual_world_pos(rec)
 			_goal_dist = clampf(_goal_dist, 0.44, 0.72)
 			break
 
@@ -623,7 +630,7 @@ func _on_sim_state_updated() -> void:
 		]
 
 
-func _sample_active_channel_waveform(n_pts := 110) -> PackedVector2Array:
+func _sample_stage_component_waveform(n_pts := 96) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	if not is_inside_tree() or not has_node("/root/SimState"):
 		return out
@@ -639,17 +646,75 @@ func _sample_active_channel_waveform(n_pts := 110) -> PackedVector2Array:
 	var vert_pos := float(SimState.view_config.get("vert_pos_div", 0.0))
 	var coup := int(SimState.analog_config.get("coupling", 0))
 
-	var cycles := clampf(freq * t_div * 10.0, 0.8, 6.0)
+	var cycles := clampf(freq * t_div * 10.0, 0.8, 5.5)
 	var stage_gain := 1.0
-	if sim_node == "N3_ATTENUATOR":
-		stage_gain = 0.5
+	var phase_delay := 0.0
+	if sim_node == "N1_INPUT":
+		stage_gain = 1.0
+	elif sim_node == "N2_COUPLING":
+		stage_gain = 1.0
+	elif sim_node == "N3_ATTENUATOR":
+		stage_gain = 0.45
 	elif sim_node == "N4_PREAMP":
+		stage_gain = 1.40
+	elif sim_node == "N5_DELAY_LINE":
 		stage_gain = 1.35
+		phase_delay = -0.14
+	elif sim_node == "N6_VERT_DEFLECT":
+		stage_gain = 1.50
 
 	out.resize(n_pts)
 	for i in range(n_pts):
 		var u := float(i) / float(n_pts - 1)
-		var ph := fmod(u * cycles + _beam_phase, 1.0)
+		var ph := fmod(u * cycles + _beam_phase + phase_delay + 1.0, 1.0)
+		var v := 0.0
+		if sim_node == "N8_SWEEP":
+			# Linear Miller sawtooth ramp + flyback
+			var ramp_u := fmod(u * 2.0 + _beam_phase, 1.0)
+			v = (2.0 * ramp_u - 1.0) * v_div * 3.0
+		elif sim_node == "N7_TRIGGER":
+			# Schmitt comparator square gate pulse
+			v = v_div * 2.4 if sin(ph * TAU) >= 0.0 else -v_div * 2.4
+		else:
+			var active_coup := 0 if sim_node == "N1_INPUT" else coup
+			if active_coup != 2:
+				match wf:
+					0: v = sin(ph * TAU)
+					1: v = 1.0 if ph < 0.5 else -1.0
+					2: v = 4.0 * absf(ph - 0.5) - 1.0
+					3: v = 2.0 * ph - 1.0
+				v = v * amp * stage_gain
+				if active_coup == 0:
+					v += dc_off * stage_gain
+				if noise_v > 0.001:
+					v += sin(u * 97.0 + _beam_phase * 31.0) * noise_v * 0.45
+		var norm_x := 2.0 * u - 1.0
+		var norm_y := clampf(((v / v_div) + vert_pos) / 4.0, -0.95, 0.95)
+		out[i] = Vector2(norm_x, norm_y)
+	return out
+
+func _sample_crt_channel_waveform(n_pts := 64) -> PackedVector2Array:
+	# Plots EXACTLY CH1 or CH2 from the 3D Workbench on the physical 3D CRT screen
+	var out := PackedVector2Array()
+	if not is_inside_tree() or not has_node("/root/SimState"):
+		return out
+	var fg: Dictionary = SimState.fg_channels.get(_selected_channel, SimState.fg_channels[1])
+	var wf := int(fg.get("waveform", 0))
+	var freq := float(fg.get("frequency", 1000.0))
+	var amp := float(fg.get("amplitude", 2.0))
+	var dc_off := float(fg.get("offset", 0.0))
+	var noise_v := float(fg.get("noise", 0.0))
+	var v_div := maxf(float(SimState.view_config.get("volts_per_div", 1.0)), 0.05)
+	var t_div := maxf(float(SimState.view_config.get("time_per_div", 0.0005)), 0.00001)
+	var vert_pos := float(SimState.view_config.get("vert_pos_div", 0.0))
+	var horiz_pos := float(SimState.view_config.get("horiz_pos_div", 0.0))
+	var coup := int(SimState.analog_config.get("coupling", 0))
+
+	var cycles := clampf(freq * t_div * 10.0, 0.8, 5.5)
+	out.resize(n_pts)
+	for i in range(n_pts):
+		var u := float(i) / float(n_pts - 1)
+		var ph := fmod(u * cycles + _beam_phase - horiz_pos * 0.1 + 2.0, 1.0)
 		var v := 0.0
 		if coup != 2:
 			match wf:
@@ -657,17 +722,13 @@ func _sample_active_channel_waveform(n_pts := 110) -> PackedVector2Array:
 				1: v = 1.0 if ph < 0.5 else -1.0
 				2: v = 4.0 * absf(ph - 0.5) - 1.0
 				3: v = 2.0 * ph - 1.0
-			v = v * amp * stage_gain
+			v = v * amp
 			if coup == 0:
-				v += dc_off * stage_gain
+				v += dc_off
 			if noise_v > 0.001:
-				v += sin(u * 97.0 + _beam_phase * 31.0) * noise_v * 0.5
-		if sim_node == "N8_SWEEP":
-			v = (2.0 * u - 1.0) * v_div * 2.8
-		elif sim_node == "N7_TRIGGER":
-			v = v_div * 2.2 if sin(ph * TAU) >= 0.0 else -v_div * 2.2
+				v += sin(u * 97.0 + _beam_phase * 31.0) * noise_v * 0.45
 		var norm_x := 2.0 * u - 1.0
-		var norm_y := clampf(((v / v_div) + vert_pos) / 4.0, -0.96, 0.96)
+		var norm_y := clampf(((v / v_div) + vert_pos) / 4.0, -0.94, 0.94)
 		out[i] = Vector2(norm_x, norm_y)
 	return out
 
@@ -706,7 +767,7 @@ func _draw_stage_waveform() -> void:
 		_stage_graph_canvas.draw_string(font, Vector2(6, 13), "CH%d · %s" % [_selected_channel, sim_node], HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.96, 0.90, 0.72))
 		return
 
-	var norm_pts := _sample_active_channel_waveform(110)
+	var norm_pts := _sample_stage_component_waveform(96)
 	if norm_pts.size() < 2:
 		return
 	var pts := PackedVector2Array()
@@ -761,15 +822,38 @@ func _process(delta: float) -> void:
 		y_norm = clampf((sig / (v_div * 4.0)) + (vert_pos / 4.0), -1.0, 1.0)
 		x_norm = lerpf(-1.0, 1.0, _beam_phase)
 
-	if _assembly_root != null:
-		_assembly_root.step_physics(delta, y_norm, x_norm, power_on, intensity)
-		_assembly_root.update_crt_screen_waveform(_sample_active_channel_waveform(72), power_on, _selected_channel == 2)
-	if _stage_graph_canvas != null and _drawer_panel != null and _drawer_panel.visible:
-		_stage_graph_canvas.queue_redraw()
+	_anim_accum += delta
+	if _anim_accum >= 0.042:
+		_anim_accum = 0.0
+		if _assembly_root != null:
+			_assembly_root.step_physics(0.042, y_norm, x_norm, power_on, intensity)
+			_assembly_root.update_crt_screen_waveform(_sample_crt_channel_waveform(60), power_on, _selected_channel == 2)
+		if _stage_graph_canvas != null and _drawer_panel != null and _drawer_panel.visible:
+			_stage_graph_canvas.queue_redraw()
 
 	_update_3d_callouts_and_floating_card()
 
+func _draw_callout_leaders() -> void:
+	if _leader_canvas == null:
+		return
+	for seg in _leader_segments:
+		var p_dot: Vector2 = seg["dot"]
+		var p_pin: Vector2 = seg["pin"]
+		var col: Color = seg["col"]
+		_leader_canvas.draw_line(p_dot, p_pin, Color(col.r, col.g, col.b, 0.72), 1.4, true)
+		_leader_canvas.draw_circle(p_dot, 3.2, col)
+
+func _world_to_overlay_pos(world_p: Vector3) -> Vector2:
+	var raw_sp := _camera.unproject_position(world_p)
+	if _sub_viewport != null and _callout_layer != null:
+		var vp_sz := Vector2(_sub_viewport.size)
+		var ov_sz := _callout_layer.size
+		if vp_sz.x > 1.0 and vp_sz.y > 1.0 and ov_sz.x > 1.0 and ov_sz.y > 1.0:
+			return Vector2(raw_sp.x * (ov_sz.x / vp_sz.x), raw_sp.y * (ov_sz.y / vp_sz.y))
+	return raw_sp
+
 func _update_3d_callouts_and_floating_card() -> void:
+	_leader_segments.clear()
 	if _camera == null or _assembly_root == null:
 		return
 	var focus_id := _selected_id if _selected_id > 0 else _hovered_id
@@ -794,12 +878,18 @@ func _update_3d_callouts_and_floating_card() -> void:
 			_float_flow.text = "%s   |   %s" % [in_s, out_s]
 
 	if not _show_pins:
+		if _leader_canvas != null:
+			_leader_canvas.queue_redraw()
 		return
 
 	var placed: Array[Vector2] = []
 	var sz := _view_3d_container.size
 	var x_min := 316.0 if (_drawer_panel != null and _drawer_panel.visible) else 16.0
-	var x_max := sz.x - (348.0 if (_right_inspector != null and _right_inspector.visible) else 24.0)
+	var x_max := sz.x - (378.0 if (_right_inspector != null and _right_inspector.visible) else 24.0)
+	var is_collapsed := _assembly_root.explode_factor < 0.15
+
+	# Exterior-visible parts when cabinet is collapsed (0% explosion) so internal hidden parts don't clutter
+	var exterior_ids := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 40, 41, 42, 43, 44, 45, 46, 47, 48]
 
 	for rec in _assembly_root.part_records:
 		var pid: int = rec["id"]
@@ -808,53 +898,63 @@ func _update_3d_callouts_and_floating_card() -> void:
 		var is_in := in_set.has(pid)
 		var is_out := out_set.has(pid)
 
-		if _isolate and _selected_id > 0 and pid != _selected_id and not is_in and not is_out:
+		if is_collapsed and focus_id <= 0 and not (pid in exterior_ids):
 			btn.visible = false
 			continue
 
-		var n: Node3D = rec["node"]
-		var world_p := n.global_position + (rec["pin_offset"] as Vector3)
+		if focus_id > 0 and not is_focus and not is_in and not is_out:
+			btn.visible = false
+			continue
+
+		var world_p := _assembly_root.get_part_visual_world_pos(rec)
 		if _camera.is_position_behind(world_p):
 			btn.visible = false
 			continue
-		var sp := _camera.unproject_position(world_p)
+		var sp := _world_to_overlay_pos(world_p)
 		if sp.x < x_min or sp.x > x_max or sp.y < 14.0 or sp.y > sz.y - 24.0:
 			btn.visible = false
 			continue
 
+		var pin_pos := sp + Vector2(14.0, -16.0)
 		if is_focus:
 			btn.text = "#%02d" % pid
-			btn.modulate = Color(0.32, 0.88, 1.0)
+			btn.modulate = Color(0.32, 0.92, 1.0)
+			_leader_segments.append({"dot": sp, "pin": pin_pos, "col": Color(0.32, 0.92, 1.0)})
 			if _floating_card != null:
-				var fx := sp.x + 34.0 if (sp.x + 290.0 < x_max) else maxf(x_min, sp.x - 275.0)
-				var fy := clampf(sp.y - 42.0, 14.0, sz.y - 104.0)
-				_floating_card.position = Vector2(fx, fy)
+				_floating_card.visible = true
+				var card_w := maxf(290.0, _floating_card.size.x)
+				var card_h := maxf(76.0, _floating_card.size.y)
+				var hud_x := clampf((x_min + x_max - card_w) * 0.5, x_min, maxf(x_min, x_max - card_w))
+				var hud_y := maxf(16.0, sz.y - card_h - 16.0)
+				_floating_card.position = Vector2(hud_x, hud_y)
+				_leader_segments.append({"dot": pin_pos + Vector2(14.0, 9.0), "pin": Vector2(hud_x + card_w * 0.5, hud_y), "col": Color(0.24, 0.78, 0.98, 0.55)})
 		elif is_in:
 			btn.text = "← IN #%02d" % pid
 			btn.modulate = Color(1.0, 0.78, 0.25)
+			_leader_segments.append({"dot": sp, "pin": pin_pos, "col": Color(1.0, 0.78, 0.25)})
 		elif is_out:
 			btn.text = "OUT #%02d →" % pid
 			btn.modulate = Color(0.28, 1.0, 0.68)
+			_leader_segments.append({"dot": sp, "pin": pin_pos, "col": Color(0.28, 1.0, 0.68)})
 		else:
 			btn.text = "#%02d" % pid
 			btn.modulate = Color(0.85, 0.90, 0.96, 0.85)
-			if _floating_card != null and _floating_card.visible:
-				var card_rect := Rect2(_floating_card.position - Vector2(18, 14), _floating_card.size + Vector2(36, 28))
-				if card_rect.has_point(sp):
-					btn.visible = false
-					continue
 			var overlap := false
 			for prev in placed:
-				if absf(prev.x - sp.x) < 38.0 and absf(prev.y - sp.y) < 22.0:
+				if absf(prev.x - pin_pos.x) < 38.0 and absf(prev.y - pin_pos.y) < 22.0:
 					overlap = true
 					break
 			if overlap:
 				btn.visible = false
 				continue
+			_leader_segments.append({"dot": sp, "pin": pin_pos, "col": Color(0.55, 0.72, 0.85, 0.6)})
 
-		placed.append(sp)
+		placed.append(pin_pos)
 		btn.visible = true
-		btn.position = sp - Vector2(16, 9)
+		btn.position = pin_pos - Vector2(14, 9)
+
+	if _leader_canvas != null:
+		_leader_canvas.queue_redraw()
 
 func _select_part(pid: int) -> void:
 	_selected_id = pid
@@ -891,7 +991,7 @@ func _select_part(pid: int) -> void:
 	if in_ids.is_empty():
 		var none_in := Label.new()
 		none_in.text = "• External BNC / AC Mains Input"
-		none_in.add_theme_font_size_override("font_size", 10)
+		none_in.add_theme_font_size_override("font_size", 12)
 		none_in.add_theme_color_override("font_color", Color(0.45, 0.52, 0.60))
 		_insp_upstream_box.add_child(none_in)
 	else:
@@ -902,7 +1002,7 @@ func _select_part(pid: int) -> void:
 			b.text = "← IN: #%02d %s" % [u_id, ucfg["name"]]
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.clip_text = true
-			b.add_theme_font_size_override("font_size", 10)
+			b.add_theme_font_size_override("font_size", 12)
 			b.modulate = Color(1.0, 0.85, 0.55)
 			b.pressed.connect(func():
 				_select_part(u_id)
@@ -915,7 +1015,7 @@ func _select_part(pid: int) -> void:
 	if out_ids.is_empty():
 		var none_out := Label.new()
 		none_out.text = "• Final Visual / Mechanical Output"
-		none_out.add_theme_font_size_override("font_size", 10)
+		none_out.add_theme_font_size_override("font_size", 12)
 		none_out.add_theme_color_override("font_color", Color(0.45, 0.52, 0.60))
 		_insp_downstream_box.add_child(none_out)
 	else:
@@ -926,7 +1026,7 @@ func _select_part(pid: int) -> void:
 			b.text = "OUT →: #%02d %s" % [d_id, dcfg["name"]]
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.clip_text = true
-			b.add_theme_font_size_override("font_size", 10)
+			b.add_theme_font_size_override("font_size", 12)
 			b.modulate = Color(0.55, 0.96, 0.78)
 			b.pressed.connect(func():
 				_select_part(d_id)
@@ -946,8 +1046,7 @@ func _pick_part_at(mouse_pos: Vector2) -> int:
 	var best_id := -1
 	var best_t := 1e9
 	for rec in _assembly_root.part_records:
-		var n: Node3D = rec["node"]
-		var center := n.global_position
+		var center := _assembly_root.get_part_visual_world_pos(rec)
 		var to_c := center - ray_o
 		var proj := to_c.dot(ray_d)
 		if proj < 0.0:
@@ -1005,8 +1104,8 @@ func _on_container_resized() -> void:
 	if _view_3d_container == null or _sub_viewport == null:
 		return
 	# 0.72x internal 3D resolution keeps llvmpipe software rendering fast while 2D badges/UI remain 1.0x crisp
-	var w := maxi(540, int(_view_3d_container.size.x * 0.72))
-	var h := maxi(340, int(_view_3d_container.size.y * 0.72))
+	var w := maxi(540, int(_view_3d_container.size.x * 0.62))
+	var h := maxi(340, int(_view_3d_container.size.y * 0.62))
 	_sub_viewport.size = Vector2i(w, h)
 	if _viewport_rect != null:
 		_viewport_rect.texture = _sub_viewport.get_texture()
