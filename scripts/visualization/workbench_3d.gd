@@ -235,12 +235,24 @@ func _build_overlay_hud() -> void:
 	_scope_switch_btn.tooltip_text = "Switch between KENWOOD CS-4125A and National VP-5231A"
 	_scope_switch_btn.pressed.connect(func() -> void:
 		_use_cs4125a = not _use_cs4125a
-		_scope_switch_btn.text = "Scope: KENWOOD CS-4125A" if _use_cs4125a else "Scope: National VP-5231A"
+		var model_label := "KENWOOD CS-4125A" if _use_cs4125a else "NATIONAL VP-5231A"
+		_scope_switch_btn.text = "Scope: " + ("KENWOOD CS-4125A" if _use_cs4125a else "National VP-5231A")
+		var root_ui := get_tree().root
+		if root_ui != null:
+			var title_lbl := root_ui.find_child("AppTitle", true, false) as Label
+			if title_lbl != null:
+				title_lbl.text = "OSCILLOSCOPE LAB - " + model_label
 		for k in ["root", "probe1", "probe2", "breadboard", "psu"]:
-			if _scope_data.has(k) and _scope_data[k] is Node:
-				(_scope_data[k] as Node).queue_free()
+			if _scope_data.has(k):
+				var item = _scope_data[k]
+				var n: Node = item if item is Node else (item.get("root", null) if item is Dictionary else null)
+				if n != null and is_instance_valid(n):
+					if n.get_parent() != null:
+						n.get_parent().remove_child(n)
+					n.queue_free()
 		for ch in _main_vp.get_children():
-			if ch.name in ["Siglent_SDG1032X", "P6100_Probe_1", "P6100_Probe_2", "BreadboardRoot", "GWInstek_GPS3030D"]:
+			if ch.name in ["Oscilloscope_Root", "VP5231A_Root", "CS4125A_Root", "Siglent_SDG1032X", "P6100_Probe_1", "P6100_Probe_2", "BreadboardRoot", "GWInstek_GPS3030D"] or ch.name.begins_with("P6100_Probe"):
+				_main_vp.remove_child(ch)
 				ch.queue_free()
 		_scope_data = CS4125A3DBuilder.build_oscilloscope(_main_vp, _crt_vp.get_texture()) if _use_cs4125a else VP5231A3DBuilder.build_oscilloscope(_main_vp, _crt_vp.get_texture())
 		_sync_visuals()

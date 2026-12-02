@@ -178,9 +178,8 @@ static func build_oscilloscope(parent: Node, crt_texture: ViewportTexture) -> Di
 	_add_box(root, "HdrCH1", Vector3(0.046, 0.006, 0.001), Vector3(c1x - 0.014, 0.128, fz + 0.0036), _mat(COL_SKY_BLUE, 0.42, 0.05))
 	_add_label_3d(root, "CH1 or Y", Vector3(c1x - 0.014, 0.128, fz + 0.0045), 12, Color(0.98, 0.99, 1.0))
 
-	_add_rotary_knob_3d(root, "vert_pos_div", "POSITION", Vector3(c1x, 0.111, fz + 0.004), 0.0068, COL_KNOB, -4.0, 4.0, 0.1, 1.2, [], interactables)
-	_add_label_3d(root, "VARIABLE", Vector3(c1x, 0.1005, fz + 0.0044), 10, COL_INK)
-	_add_label_3d(root, "VOLTS/DIV", Vector3(c1x, 0.0955, fz + 0.0044), 12, COL_INK)
+	_add_rotary_knob_3d(root, "vert_pos_div", "POSITION", Vector3(c1x, 0.1135, fz + 0.004), 0.0062, COL_KNOB, -4.0, 4.0, 0.1, 1.2, [], interactables)
+	_add_label_3d(root, "VOLTS/DIV", Vector3(c1x, 0.0975, fz + 0.0044), 11, COL_INK)
 	_add_volts_dial_with_numbers(root, Vector3(c1x, 0.0725, fz + 0.0036), 0.0210)
 	_add_rotary_knob_3d(root, "volts_per_div", "CH1 VOLTS/DIV (Outer)", Vector3(c1x, 0.0725, fz + 0.0042), 0.0126, COL_KNOB, 0.0, 9.0, 1.0, 7.0, VOLTS_LABELS, interactables, false)
 	_add_rotary_knob_3d(root, "ch1_var", "CH1 VARIABLE/CAL (Inner)", Vector3(c1x, 0.0725, fz + 0.0165), 0.0072, COL_KNOB_CAP, 0.40, 1.00, 0.02, 1.00, [], interactables, false)
@@ -195,9 +194,8 @@ static func build_oscilloscope(parent: Node, crt_texture: ViewportTexture) -> Di
 	_add_box(root, "HdrCH2", Vector3(0.046, 0.006, 0.001), Vector3(c2x - 0.014, 0.128, fz + 0.0036), _mat(COL_SKY_BLUE, 0.42, 0.05))
 	_add_label_3d(root, "CH2 or X", Vector3(c2x - 0.014, 0.128, fz + 0.0045), 12, Color(0.98, 0.99, 1.0))
 
-	_add_rotary_knob_3d(root, "ch2_pos", "POSITION", Vector3(c2x, 0.111, fz + 0.004), 0.0068, COL_KNOB, -4.0, 4.0, 0.1, -1.5, [], interactables)
-	_add_label_3d(root, "VARIABLE", Vector3(c2x, 0.1005, fz + 0.0044), 10, COL_INK)
-	_add_label_3d(root, "VOLTS/DIV", Vector3(c2x, 0.0955, fz + 0.0044), 12, COL_INK)
+	_add_rotary_knob_3d(root, "ch2_pos", "POSITION", Vector3(c2x, 0.1135, fz + 0.004), 0.0062, COL_KNOB, -4.0, 4.0, 0.1, -1.5, [], interactables)
+	_add_label_3d(root, "VOLTS/DIV", Vector3(c2x, 0.0975, fz + 0.0044), 11, COL_INK)
 	_add_volts_dial_with_numbers(root, Vector3(c2x, 0.0725, fz + 0.0036), 0.0210)
 	_add_rotary_knob_3d(root, "ch2_volts", "CH2 VOLTS/DIV (Outer)", Vector3(c2x, 0.0725, fz + 0.0042), 0.0126, COL_KNOB, 0.0, 9.0, 1.0, 7.0, VOLTS_LABELS, interactables, false)
 	_add_rotary_knob_3d(root, "ch2_var", "CH2 VARIABLE/CAL (Inner)", Vector3(c2x, 0.0725, fz + 0.0165), 0.0072, COL_KNOB_CAP, 0.40, 1.00, 0.02, 1.00, [], interactables, false)
@@ -212,11 +210,11 @@ static func build_oscilloscope(parent: Node, crt_texture: ViewportTexture) -> Di
 	_add_box(root, "HdrHoriz", Vector3(0.068, 0.006, 0.001), Vector3(c3x, 0.128, fz + 0.0036), _mat(COL_SKY_BLUE, 0.42, 0.05))
 	_add_label_3d(root, "HORIZONTAL", Vector3(c3x, 0.128, fz + 0.0045), 12, Color(0.98, 0.99, 1.0))
 
-	_add_rotary_knob_3d(root, "horiz_pos_div", "POSITION", Vector3(c3x - 0.018, 0.111, fz + 0.004), 0.0068, COL_KNOB, -5.0, 5.0, 0.1, 0.0, [], interactables)
-	_add_rotary_knob_3d(root, "sweep_var", "VARIABLE", Vector3(c3x + 0.018, 0.111, fz + 0.004), 0.0068, COL_KNOB, 0.40, 1.00, 0.02, 1.00, [], interactables)
-	_add_label_3d(root, "CAL", Vector3(c3x + 0.030, 0.102, fz + 0.0044), 10, COL_INK)
+	_add_rotary_knob_3d(root, "horiz_pos_div", "POSITION", Vector3(c3x - 0.019, 0.1135, fz + 0.004), 0.0062, COL_KNOB, -5.0, 5.0, 0.1, 0.0, [], interactables)
+	_add_rotary_knob_3d(root, "sweep_var", "VARIABLE", Vector3(c3x + 0.019, 0.1135, fz + 0.004), 0.0062, COL_KNOB, 0.40, 1.00, 0.02, 1.00, [], interactables)
+	_add_label_3d(root, "CAL", Vector3(c3x + 0.031, 0.101, fz + 0.0044), 9, COL_INK)
 
-	_add_label_3d(root, "SWEEP TIME/DIV", Vector3(c3x, 0.0955, fz + 0.0044), 12, COL_INK)
+	_add_label_3d(root, "TIME/DIV", Vector3(c3x, 0.0975, fz + 0.0044), 11, COL_INK)
 	_add_time_dial_with_numbers(root, Vector3(c3x, 0.0715, fz + 0.0036), 0.0220)
 	_add_rotary_knob_3d(root, "time_per_div", "SWEEP TIME/DIV", Vector3(c3x, 0.0715, fz + 0.0042), 0.0130, COL_KNOB, 0.0, 19.0, 1.0, 10.0, TIME_LABELS, interactables, false)
 
@@ -309,11 +307,11 @@ static func _add_volts_dial_with_numbers(parent: Node3D, pos: Vector3, rad: floa
 		var r_txt := rad * 0.79
 		var p := pos + Vector3(cos(ang) * r_txt, sin(ang) * r_txt, 0.0009)
 		_add_label_3d(parent, VOLTS_DIAL_NUMS[i], p, 11, Color(0.98, 0.99, 1.0))
-	_add_label_3d(parent, "mV", pos + Vector3(rad * 1.16, rad * 0.52, 0.0008), 12, Color(0.16, 0.40, 0.68))
-	_add_label_3d(parent, "V", pos + Vector3(-rad * 1.16, -rad * 0.52, 0.0008), 12, Color(0.16, 0.40, 0.68))
-	_add_label_3d(parent, "CAL", pos + Vector3(rad * 0.95, -rad * 0.95, 0.0008), 11, Color(0.16, 0.40, 0.68))
-	_add_label_3d(parent, "BAL", pos + Vector3(rad * 1.28, 0.012, 0.0008), 11, COL_INK)
-	_add_cyl(parent, "BalTrimmer", 0.0032, 0.002, pos + Vector3(rad * 1.28, 0.005, 0.0006), Vector3(PI * 0.5, 0, 0), _mat(Color(0.16, 0.17, 0.19), 0.5, 0.2))
+	_add_label_3d(parent, "mV", pos + Vector3(rad * 1.12, rad * 0.68, 0.0008), 10, Color(0.16, 0.40, 0.68))
+	_add_label_3d(parent, "V", pos + Vector3(-rad * 1.16, -rad * 0.52, 0.0008), 10, Color(0.16, 0.40, 0.68))
+	_add_label_3d(parent, "CAL", pos + Vector3(rad * 1.05, -rad * 0.98, 0.0008), 9, Color(0.16, 0.40, 0.68))
+	_add_label_3d(parent, "BAL", pos + Vector3(rad * 1.32, 0.004, 0.0008), 9, COL_INK)
+	_add_cyl(parent, "BalTrimmer", 0.0028, 0.002, pos + Vector3(rad * 1.32, -0.004, 0.0006), Vector3(PI * 0.5, 0, 0), _mat(Color(0.16, 0.17, 0.19), 0.5, 0.2))
 
 static func _add_time_dial_with_numbers(parent: Node3D, pos: Vector3, rad: float) -> void:
 	_add_cyl(parent, "TimeBlueDisc", rad, 0.0012, pos, Vector3(PI * 0.5, 0, 0), _mat(COL_SKY_BLUE, 0.42, 0.05))
@@ -378,9 +376,9 @@ static func _add_slide_switch_3d(parent: Node3D, param_id: String, title: String
 	parent.add_child(holder)
 
 	_add_label_3d(holder, title, Vector3(0.0, 0.0096, 0.001), 11, COL_INK)
-	var sw := 0.044 if options.size() >= 5 else 0.026
+	var sw := 0.046 if options.size() >= 5 else 0.032
 	_add_box(holder, "Slot", Vector3(sw, 0.0055, 0.002), Vector3(0, 0, 0.001), _mat(Color(0.14, 0.14, 0.14), 0.8, 0.1))
-	var nub := _add_box(holder, "Actuator", Vector3(0.0068, 0.0076, 0.0078), Vector3(0, 0, 0.004), _mat(COL_KNOB, 0.4, 0.1))
+	var nub := _add_box(holder, "Actuator", Vector3(0.0056, 0.0066, 0.0074), Vector3(0, 0, 0.004), _mat(COL_KNOB, 0.4, 0.1))
 
 	var meta := {
 		"type": "switch",

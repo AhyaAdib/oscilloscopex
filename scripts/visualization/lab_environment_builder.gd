@@ -3,23 +3,6 @@ extends RefCounted
 
 const LAB_THEMES := [
 	{
-		"name": "Theme: Daylight Studio",
-		"is_campus": false,
-		"desk_col": Color(0.86, 0.85, 0.82),
-		"desk_rough": 0.55,
-		"esd_col": Color(0.07, 0.38, 0.68),
-		"wall_col": Color(0.88, 0.87, 0.84),
-		"bg_col": Color(0.14, 0.16, 0.19),
-		"amb_col": Color(0.78, 0.82, 0.88),
-		"amb_energy": 0.65,
-		"key_col": Color(1.0, 0.98, 0.95),
-		"key_energy": 1.35,
-		"key_rot": Vector3(-0.75, 0.55, 0.0),
-		"lamp_on": false,
-		"lamp_col": Color(1.0, 0.82, 0.55),
-		"lamp_energy": 0.0
-	},
-	{
 		"name": "Theme: Dark Wood + Overhead Lamp",
 		"is_campus": false,
 		"desk_col": Color(0.24, 0.14, 0.08),
@@ -35,6 +18,23 @@ const LAB_THEMES := [
 		"lamp_on": true,
 		"lamp_col": Color(1.0, 0.80, 0.52),
 		"lamp_energy": 2.60
+	},
+{
+		"name": "Theme: Daylight Studio",
+		"is_campus": false,
+		"desk_col": Color(0.86, 0.85, 0.82),
+		"desk_rough": 0.55,
+		"esd_col": Color(0.07, 0.38, 0.68),
+		"wall_col": Color(0.88, 0.87, 0.84),
+		"bg_col": Color(0.14, 0.16, 0.19),
+		"amb_col": Color(0.78, 0.82, 0.88),
+		"amb_energy": 0.65,
+		"key_col": Color(1.0, 0.98, 0.95),
+		"key_energy": 1.35,
+		"key_rot": Vector3(-0.75, 0.55, 0.0),
+		"lamp_on": false,
+		"lamp_col": Color(1.0, 0.82, 0.55),
+		"lamp_energy": 0.0
 	},
 	{
 		"name": "Theme: Midnight R&D Neon",
@@ -71,7 +71,7 @@ const LAB_THEMES := [
 		"lamp_energy": 0.0
 	},
 	{
-		"name": "Theme: PENS Campus Lab (4 PM Sunset)",
+		"name": "Theme: Campus Lab",
 		"is_campus": true,
 		"desk_col": Color(0.34, 0.21, 0.14),
 		"desk_rough": 0.36,
@@ -133,7 +133,7 @@ static func build_studio_workbench(parent: Node) -> Dictionary:
 	]
 	for i in range(10):
 		var cx := -0.34 + float(i) * 0.036
-		_add_cyl(studio_group, 0.0024, 0.26, Vector3(cx, 0.14, -0.215), cable_colors[i % cable_colors.size()], 0.5)
+		_add_cyl(studio_group, 0.0024, 0.22, Vector3(cx, 0.12, -0.238), cable_colors[i % cable_colors.size()], 0.5)
 
 	# Articulated Overhead Desk Task Lamp
 	var lamp_arm := Node3D.new()
@@ -193,7 +193,7 @@ static func build_studio_workbench(parent: Node) -> Dictionary:
 	# SHARED BENCH INSTRUMENTS (Present in both Studio & Campus Lab Modes)
 	# =========================================================================
 	var hdmm := Node3D.new()
-	hdmm.position = Vector3(-0.47, 0.019, 0.31)
+	hdmm.position = Vector3(-0.54, 0.019, 0.37)
 	hdmm.rotation = Vector3(0.0, 0.48, 0.0)
 	env_root.add_child(hdmm)
 	_add_box(hdmm, Vector3(0.086, 0.032, 0.165), Vector3(0, 0, 0), Color(0.95, 0.74, 0.10), 0.55)

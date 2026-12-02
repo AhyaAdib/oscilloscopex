@@ -154,7 +154,8 @@ func _build_workspace() -> void:
 	root_vbox.add_child(nav_bar)
 
 	var app_title := Label.new()
-	app_title.text = "OSCILLOSCOPE LAB  //  NATIONAL VP-5231A"
+	app_title.name = "AppTitle"
+	app_title.text = "OSCILLOSCOPE LAB - KENWOOD CS-4125A"
 	app_title.add_theme_font_size_override("font_size", 15)
 	app_title.add_theme_color_override("font_color", Color(0.35, 0.96, 0.72, 1.0))
 	app_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL

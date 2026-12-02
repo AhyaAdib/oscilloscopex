@@ -325,8 +325,9 @@ static func update_single_probe(probe_data: Dictionary, snaps: Dictionary, bnc_c
 		# Cleanly seat hook pin onto CAL loop (slight vertical stack if both probes share CAL)
 		if idx == 2 and tip_tgt == "CAL_1VPP":
 			offset_v += Vector3(0.0, -0.0025, 0.001)
-		probe_tip.global_position = n.global_position + offset_v
-		probe_tip.rotation = Vector3(-0.08, -0.06 if tip_tgt == "CAL_1VPP" else -0.15, 0.0)
+		var basis_rot := n.global_transform.basis.orthonormalized()
+		probe_tip.global_position = n.global_position + basis_rot * offset_v
+		probe_tip.global_basis = basis_rot * Basis.from_euler(Vector3(-0.04, 0.0, 0.0))
 	else:
 		# Rest neatly on ESD mat clear of breadboard without crossing cables
 		var rest_tx := -0.14 if idx == 1 else 0.13
