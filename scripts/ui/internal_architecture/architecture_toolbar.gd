@@ -34,12 +34,11 @@ func _ready() -> void:
 	btn_2d = Button.new()
 	btn_2d.text = "2D Flow"
 	btn_2d.toggle_mode = true
-	btn_2d.button_pressed = true
-	btn_2d.pressed.connect(func(): _set_mode(false))
+	btn_2d.visible = false
 	add_child(btn_2d)
 
 	btn_3d = Button.new()
-	btn_3d.text = "3D CAD Exploded (55 Parts)"
+	btn_3d.text = "Exploded 3D View (55 Parts)"
 	btn_3d.toggle_mode = true
 	btn_3d.pressed.connect(func(): _set_mode(true))
 	add_child(btn_3d)

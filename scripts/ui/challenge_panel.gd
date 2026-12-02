@@ -281,7 +281,7 @@ func _on_start_mission() -> void:
 		SimState.set_signal_param("amplitude", float(active_mission["fg_amp"]))
 		SimState.set_signal_param("frequency", float(active_mission["true_freq"]))
 		SimState.set_signal_param("dc_offset", float(active_mission["true_offset"]))
-	_result_lbl.text = "[color=#ffd166]MISSION ACTIVE![/color] Jump to [b][1] 3D Lab Workbench[/b] to plug probes, calibrate the VP-5231A, count CRT divisions, and return here to submit before time runs out."
+	_result_lbl.text = "[color=#ffd166]MISSION ACTIVE![/color] Jump to [b]3D Lab Workbench[/b] to plug probes, calibrate the VP-5231A, count CRT divisions, and return here to submit before time runs out."
 	_refresh_hardware_status()
 
 func _on_submit_pressed() -> void:

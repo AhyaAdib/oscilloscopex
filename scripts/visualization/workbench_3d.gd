@@ -69,6 +69,7 @@ func _ready() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_build_3d_scene()
 	_build_overlay_hud()
+	_build_onboarding_tutorial()
 	if has_node("/root/SimState"):
 		SimState.state_updated.connect(_sync_visuals)
 	_sync_visuals()
@@ -217,13 +218,18 @@ func _build_overlay_hud() -> void:
 	_hud_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hbox.add_child(_hud_label)
 
-	var preset_bar := HBoxContainer.new()
-	preset_bar.add_theme_constant_override("separation", 6)
+	var preset_bar := HFlowContainer.new()
+	preset_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preset_bar.alignment = FlowContainer.ALIGNMENT_END
+	preset_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	preset_bar.add_theme_constant_override("h_separation", 6)
+	preset_bar.add_theme_constant_override("v_separation", 4)
 	hbox.add_child(preset_bar)
 
 	for i in range(CAMERA_PRESETS.size()):
 		var btn := Button.new()
 		btn.text = CAMERA_PRESETS[i]["name"]
+		btn.focus_mode = Control.FOCUS_NONE
 		btn.toggle_mode = true
 		btn.button_pressed = (i == 0)
 		var idx := i
@@ -424,6 +430,20 @@ func _project_cursor_to_drag_world(local_pos: Vector2) -> Vector3:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or _camera == null:
 		return
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and not (get_viewport().gui_get_focus_owner() is LineEdit):
+			var preset_idx := -1
+			match ke.keycode:
+				KEY_1, KEY_KP_1: preset_idx = 0
+				KEY_2, KEY_KP_2: preset_idx = 1
+				KEY_3, KEY_KP_3: preset_idx = 2
+				KEY_4, KEY_KP_4: preset_idx = 3
+				KEY_5, KEY_KP_5: preset_idx = 4
+			if preset_idx >= 0 and preset_idx < CAMERA_PRESETS.size():
+				_apply_camera_preset(preset_idx, false)
+				get_viewport().set_input_as_handled()
+				return
 	var local_pos := get_local_mouse_position()
 	var rect := Rect2(Vector2.ZERO, size)
 	if not rect.has_point(local_pos) and _active_knob.is_empty() and _dragging_probe_kind == "" and not _orbiting and not _panning:
@@ -910,3 +930,146 @@ func _exit_tree() -> void:
 		_crt_vp.free()
 	if is_instance_valid(_main_vp):
 		_main_vp.free()
+
+
+var _tut_overlay: PanelContainer
+var _tut_step := 0
+var _tut_title_lbl: Label
+var _tut_body_lbl: Label
+var _tut_step_lbl: Label
+var _tut_next_btn: Button
+
+const TUTORIAL_STEPS := [
+	{
+		"preset": 0,
+		"title": "1. Welcome to the 3D Oscilloscope Lab",
+		"body": "Explore a full electronics bench with a dual-trace analog oscilloscope, Siglent SDG1032X waveform generator, breadboard, and DC power supply.\n\n• Right-Drag: Orbit camera   • Middle / Ctrl+Drag: Pan   • Wheel: Zoom"
+	},
+	{
+		"preset": 1,
+		"title": "2. Turn Knobs & Switches Directly in 3D",
+		"body": "Hover over any rotary dial (VOLTS/DIV, TIME/DIV, POSITION, TRIGGER) until the cyan ring glows.\n\n• Left-Drag up/down or Scroll Wheel to adjust settings in real time."
+	},
+	{
+		"preset": 2,
+		"title": "3. Drag & Snap P6100 Probes",
+		"body": "Grab either probe tip or BNC plug with Left-Drag to move it between the 1 kHz CAL loop, Siglent generator outputs, or breadboard test points (TP1–TP3)."
+	},
+	{
+		"preset": 4,
+		"title": "4. Switch Cameras (Keys 1–5) & Practicum Challenges",
+		"body": "Press keys 1–5 anytime to jump between bench views, inspect the 55-part 3D teardown in Internal Architecture, or test your skills in Practicum Challenge!"
+	}
+]
+
+func _build_onboarding_tutorial() -> void:
+	_tut_overlay = PanelContainer.new()
+	_tut_overlay.name = "OnboardingTutorialPane"
+	_tut_overlay.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_tut_overlay.custom_minimum_size = Vector2(390, 0)
+	_tut_overlay.offset_left = -410
+	_tut_overlay.offset_top = -235
+	_tut_overlay.offset_right = -18
+	_tut_overlay.offset_bottom = -52
+	_tut_overlay.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.09, 0.13, 0.96)
+	sb.border_color = Color(0.35, 0.96, 0.72, 0.95)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	_tut_overlay.add_theme_stylebox_override("panel", sb)
+	add_child(_tut_overlay)
+
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 14)
+	pad.add_theme_constant_override("margin_right", 14)
+	pad.add_theme_constant_override("margin_top", 12)
+	pad.add_theme_constant_override("margin_bottom", 12)
+	_tut_overlay.add_child(pad)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	pad.add_child(vb)
+
+	var hdr_row := HBoxContainer.new()
+	vb.add_child(hdr_row)
+	_tut_step_lbl = Label.new()
+	_tut_step_lbl.text = "INTERACTIVE GUIDE • STEP 1 / 4"
+	_tut_step_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tut_step_lbl.add_theme_font_size_override("font_size", 11)
+	_tut_step_lbl.add_theme_color_override("font_color", Color(1.0, 0.82, 0.28, 1.0))
+	hdr_row.add_child(_tut_step_lbl)
+
+	var skip_btn := Button.new()
+	skip_btn.text = "Skip ✕"
+	skip_btn.pressed.connect(_close_onboarding_tutorial)
+	hdr_row.add_child(skip_btn)
+
+	_tut_title_lbl = Label.new()
+	_tut_title_lbl.add_theme_font_size_override("font_size", 15)
+	_tut_title_lbl.add_theme_color_override("font_color", Color(0.35, 0.96, 0.72, 1.0))
+	vb.add_child(_tut_title_lbl)
+
+	_tut_body_lbl = Label.new()
+	_tut_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tut_body_lbl.add_theme_font_size_override("font_size", 12)
+	_tut_body_lbl.add_theme_color_override("font_color", Color(0.88, 0.92, 0.96, 1.0))
+	vb.add_child(_tut_body_lbl)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 8)
+	vb.add_child(btn_row)
+
+	var prev_btn := Button.new()
+	prev_btn.text = "← Back"
+	prev_btn.pressed.connect(func() -> void: _show_tutorial_step(maxi(_tut_step - 1, 0)))
+	btn_row.add_child(prev_btn)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_row.add_child(spacer)
+
+	_tut_next_btn = Button.new()
+	_tut_next_btn.text = "Next Step →"
+	_tut_next_btn.pressed.connect(func() -> void:
+		if _tut_step + 1 < TUTORIAL_STEPS.size():
+			_show_tutorial_step(_tut_step + 1)
+		else:
+			_close_onboarding_tutorial()
+	)
+	btn_row.add_child(_tut_next_btn)
+
+	var cfg := ConfigFile.new()
+	var seen := false
+	if cfg.load("user://user_prefs.cfg") == OK:
+		seen = bool(cfg.get_value("tutorial", "completed", false))
+	if not seen:
+		call_deferred("start_onboarding_tutorial")
+
+func start_onboarding_tutorial() -> void:
+	_tut_overlay.visible = true
+	_tut_overlay.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(_tut_overlay, "modulate:a", 1.0, 0.22)
+	_show_tutorial_step(0)
+
+func _show_tutorial_step(idx: int) -> void:
+	_tut_step = clampi(idx, 0, TUTORIAL_STEPS.size() - 1)
+	var data: Dictionary = TUTORIAL_STEPS[_tut_step]
+	_tut_step_lbl.text = "INTERACTIVE GUIDE • STEP %d / %d" % [_tut_step + 1, TUTORIAL_STEPS.size()]
+	_tut_title_lbl.text = data["title"]
+	_tut_body_lbl.text = data["body"]
+	_tut_next_btn.text = "Finish ✓" if _tut_step == TUTORIAL_STEPS.size() - 1 else "Next Step →"
+	_apply_camera_preset(int(data["preset"]), false)
+	_tut_overlay.scale = Vector2(0.96, 0.96)
+	var tw := create_tween()
+	tw.tween_property(_tut_overlay, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _close_onboarding_tutorial() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load("user://user_prefs.cfg")
+	cfg.set_value("tutorial", "completed", true)
+	cfg.save("user://user_prefs.cfg")
+	var tw := create_tween()
+	tw.tween_property(_tut_overlay, "modulate:a", 0.0, 0.16)
+	tw.tween_callback(func() -> void: _tut_overlay.visible = false)

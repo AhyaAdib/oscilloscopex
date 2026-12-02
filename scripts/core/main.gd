@@ -60,6 +60,8 @@ func _make_panel_style(bg: Color, border: Color, border_w := 2, radius := 4) -> 
 	return sb
 
 func _set_active_mode(mode_idx: int) -> void:
+	if mode_idx == 1:
+		mode_idx = 0
 	var views: Array[Control] = [_workbench_3d, _instrument_view, _circuit_view, _challenge_view]
 	for i in range(views.size()):
 		var v := views[i]
@@ -150,7 +152,9 @@ func _build_workspace() -> void:
 
 	# ==================== TOP MODE NAVIGATION BAR ====================
 	var nav_bar := HBoxContainer.new()
-	nav_bar.add_theme_constant_override("separation", 8)
+	nav_bar.name = "TopNavBar"
+	nav_bar.clip_contents = true
+	nav_bar.add_theme_constant_override("separation", 6)
 	root_vbox.add_child(nav_bar)
 
 	var app_title := Label.new()
@@ -159,6 +163,8 @@ func _build_workspace() -> void:
 	app_title.add_theme_font_size_override("font_size", 15)
 	app_title.add_theme_color_override("font_color", Color(0.35, 0.96, 0.72, 1.0))
 	app_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	app_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	app_title.custom_minimum_size = Vector2(140, 0)
 	nav_bar.add_child(app_title)
 
 	var mode_opt := OptionButton.new()
@@ -178,32 +184,233 @@ func _build_workspace() -> void:
 	nav_bar.add_child(theme_opt)
 
 	_btn_3d_mode = Button.new()
-	_btn_3d_mode.text = " [1] 3D Lab Workbench "
+	_btn_3d_mode.text = " 3D Lab Workbench "
 	_btn_3d_mode.toggle_mode = true
 	_btn_3d_mode.button_pressed = true
 	_btn_3d_mode.pressed.connect(func() -> void: _set_active_mode(0))
 	nav_bar.add_child(_btn_3d_mode)
 
 	_btn_inst_mode = Button.new()
-	_btn_inst_mode.text = " [2] 2D Front Panel "
-	_btn_inst_mode.toggle_mode = true
-	_btn_inst_mode.button_pressed = false
-	_btn_inst_mode.pressed.connect(func() -> void: _set_active_mode(1))
+	_btn_inst_mode.text = " 2D Front Panel "
+	_btn_inst_mode.visible = false
 	nav_bar.add_child(_btn_inst_mode)
 
 	_btn_arch_mode = Button.new()
-	_btn_arch_mode.text = " [3] Internal Architecture "
+	_btn_arch_mode.text = " Internal Architecture "
 	_btn_arch_mode.toggle_mode = true
 	_btn_arch_mode.button_pressed = false
 	_btn_arch_mode.pressed.connect(func() -> void: _set_active_mode(2))
 	nav_bar.add_child(_btn_arch_mode)
 
 	_btn_chal_mode = Button.new()
-	_btn_chal_mode.text = " [4] Practicum Challenge "
+	_btn_chal_mode.text = " Practicum Challenge "
 	_btn_chal_mode.toggle_mode = true
 	_btn_chal_mode.button_pressed = false
 	_btn_chal_mode.pressed.connect(func() -> void: _set_active_mode(3))
 	nav_bar.add_child(_btn_chal_mode)
+
+	var btn_settings := Button.new()
+	btn_settings.name = "SettingsButton"
+	btn_settings.text = " ⚙ Settings "
+	nav_bar.add_child(btn_settings)
+
+	var settings_backdrop := ColorRect.new()
+	settings_backdrop.name = "SettingsModalBackdrop"
+	settings_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	settings_backdrop.color = Color(0.02, 0.03, 0.05, 0.72)
+	settings_backdrop.visible = false
+	settings_backdrop.z_index = 90
+	add_child(settings_backdrop)
+
+	var settings_center := CenterContainer.new()
+	settings_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	settings_backdrop.add_child(settings_center)
+
+	var settings_card := PanelContainer.new()
+	settings_card.custom_minimum_size = Vector2(440, 0)
+	settings_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.11, 0.15, 0.98), Color(0.35, 0.96, 0.72, 0.85), 2, 8))
+	settings_center.add_child(settings_card)
+
+	var s_margin := MarginContainer.new()
+	s_margin.add_theme_constant_override("margin_left", 18)
+	s_margin.add_theme_constant_override("margin_right", 18)
+	s_margin.add_theme_constant_override("margin_top", 16)
+	s_margin.add_theme_constant_override("margin_bottom", 16)
+	settings_card.add_child(s_margin)
+
+	var s_vbox := VBoxContainer.new()
+	s_vbox.add_theme_constant_override("separation", 12)
+	s_margin.add_child(s_vbox)
+
+	var s_hdr := Label.new()
+	s_hdr.text = "LAB SETTINGS & ACCESSIBILITY"
+	s_hdr.add_theme_font_size_override("font_size", 16)
+	s_hdr.add_theme_color_override("font_color", Color(0.35, 0.96, 0.72, 1.0))
+	s_vbox.add_child(s_hdr)
+
+	var scale_row := HBoxContainer.new()
+	scale_row.add_theme_constant_override("separation", 10)
+	s_vbox.add_child(scale_row)
+
+	var scale_lbl := Label.new()
+	scale_lbl.text = "UI Font & Interface Scale:"
+	scale_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scale_row.add_child(scale_lbl)
+
+	var scale_opt := OptionButton.new()
+	scale_opt.add_item("100% (Standard)")
+	scale_opt.add_item("115% (Large)")
+	scale_opt.add_item("130% (Extra Large)")
+	var scales := [1.0, 1.15, 1.30]
+	var cfg := ConfigFile.new()
+	var saved_scale_idx := 0
+	if cfg.load("user://user_prefs.cfg") == OK:
+		saved_scale_idx = clampi(int(cfg.get_value("ui", "font_scale_idx", 0)), 0, 2)
+	scale_opt.select(saved_scale_idx)
+	get_tree().root.content_scale_factor = scales[saved_scale_idx]
+	scale_opt.item_selected.connect(func(idx: int) -> void:
+		get_tree().root.content_scale_factor = scales[idx]
+		var c := ConfigFile.new()
+		c.load("user://user_prefs.cfg")
+		c.set_value("ui", "font_scale_idx", idx)
+		c.save("user://user_prefs.cfg")
+	)
+	scale_row.add_child(scale_opt)
+
+	var help_lbl := Label.new()
+	help_lbl.text = "Quick Shortcuts:\n• Keys 1–5: Switch 3D Workbench Camera Presets\n• Left-Drag: Turn Knobs / Plug Probes & Tips\n• Right-Drag: Orbit Camera  |  Middle / Ctrl+Drag: Pan\n• Mouse Wheel: Zoom Camera or Step Hovered Knob"
+	help_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help_lbl.add_theme_color_override("font_color", Color(0.80, 0.86, 0.92, 1.0))
+	s_vbox.add_child(help_lbl)
+
+	var s_btn_row := HBoxContainer.new()
+	s_btn_row.add_theme_constant_override("separation", 10)
+	s_vbox.add_child(s_btn_row)
+
+	var replay_tut_btn := Button.new()
+	replay_tut_btn.text = "Replay Interactive Tutorial"
+	replay_tut_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	replay_tut_btn.pressed.connect(func() -> void:
+		settings_backdrop.visible = false
+		_set_active_mode(0)
+		if _workbench_3d != null and _workbench_3d.has_method("start_onboarding_tutorial"):
+			_workbench_3d.call("start_onboarding_tutorial")
+	)
+	s_btn_row.add_child(replay_tut_btn)
+
+	var close_settings_btn := Button.new()
+	close_settings_btn.text = "Close"
+	close_settings_btn.pressed.connect(func() -> void: settings_backdrop.visible = false)
+	s_btn_row.add_child(close_settings_btn)
+
+	btn_settings.pressed.connect(func() -> void: settings_backdrop.visible = not settings_backdrop.visible)
+
+	var btn_burger := Button.new()
+	btn_burger.name = "NavBurgerButton"
+	btn_burger.text = " ☰ "
+	btn_burger.tooltip_text = "More Navigation & Controls"
+	btn_burger.visible = false
+	nav_bar.add_child(btn_burger)
+
+	# Responsive Side Drawer for truncated nav controls (web-style burger menu)
+	var drawer_backdrop := ColorRect.new()
+	drawer_backdrop.name = "NavDrawerBackdrop"
+	drawer_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	drawer_backdrop.color = Color(0.02, 0.03, 0.05, 0.55)
+	drawer_backdrop.visible = false
+	drawer_backdrop.z_index = 85
+	add_child(drawer_backdrop)
+
+	var drawer_panel := PanelContainer.new()
+	drawer_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	drawer_panel.custom_minimum_size = Vector2(270, 0)
+	drawer_panel.offset_left = -270
+	drawer_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.10, 0.14, 0.98), Color(0.35, 0.96, 0.72, 0.85), 2, 0))
+	drawer_backdrop.add_child(drawer_panel)
+
+	var d_margin := MarginContainer.new()
+	d_margin.add_theme_constant_override("margin_left", 14)
+	d_margin.add_theme_constant_override("margin_right", 14)
+	d_margin.add_theme_constant_override("margin_top", 14)
+	d_margin.add_theme_constant_override("margin_bottom", 14)
+	drawer_panel.add_child(d_margin)
+
+	var d_vbox := VBoxContainer.new()
+	d_vbox.add_theme_constant_override("separation", 10)
+	d_margin.add_child(d_vbox)
+
+	var d_hdr_row := HBoxContainer.new()
+	d_vbox.add_child(d_hdr_row)
+	var d_hdr := Label.new()
+	d_hdr.text = "MENU & VIEWS"
+	d_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	d_hdr.add_theme_color_override("font_color", Color(0.35, 0.96, 0.72, 1.0))
+	d_hdr_row.add_child(d_hdr)
+	var d_close := Button.new()
+	d_close.text = "✕"
+	d_close.pressed.connect(func() -> void: drawer_backdrop.visible = false)
+	d_hdr_row.add_child(d_close)
+
+	var collapsible_items: Array[Control] = [mode_opt, theme_opt, _btn_3d_mode, _btn_arch_mode, _btn_chal_mode]
+	var open_drawer := func() -> void:
+		drawer_backdrop.visible = true
+		drawer_backdrop.modulate.a = 0.0
+		drawer_panel.offset_left = 0.0
+		drawer_panel.offset_right = 270.0
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(drawer_backdrop, "modulate:a", 1.0, 0.18)
+		tw.tween_property(drawer_panel, "offset_left", -270.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(drawer_panel, "offset_right", 0.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	var close_drawer := func() -> void:
+		if not drawer_backdrop.visible:
+			return
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(drawer_backdrop, "modulate:a", 0.0, 0.15)
+		tw.tween_property(drawer_panel, "offset_left", 0.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw.tween_property(drawer_panel, "offset_right", 270.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(func() -> void: drawer_backdrop.visible = false)
+
+	var update_responsive_nav := func() -> void:
+		var c_scale := maxf(get_tree().root.content_scale_factor, 0.5)
+		var avail_w := (get_viewport_rect().size.x / c_scale) - 36.0
+		for item in collapsible_items:
+			if item.get_parent() != nav_bar:
+				item.get_parent().remove_child(item)
+				nav_bar.add_child(item)
+		nav_bar.move_child(btn_settings, nav_bar.get_child_count() - 1)
+		nav_bar.move_child(btn_burger, nav_bar.get_child_count() - 1)
+		var burger_w := 44.0
+		var used_w := 155.0 + btn_settings.get_combined_minimum_size().x + burger_w + 24.0
+		var any_overflow := false
+		for item in collapsible_items:
+			var w := item.get_combined_minimum_size().x + 8.0
+			if used_w + w > avail_w:
+				any_overflow = true
+				nav_bar.remove_child(item)
+				d_vbox.add_child(item)
+				item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			else:
+				used_w += w
+				item.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		btn_burger.visible = any_overflow
+		if not any_overflow:
+			drawer_backdrop.visible = false
+
+	btn_burger.pressed.connect(func() -> void:
+		if drawer_backdrop.visible:
+			close_drawer.call()
+		else:
+			open_drawer.call()
+	)
+	d_close.pressed.connect(close_drawer)
+	drawer_backdrop.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			close_drawer.call()
+	)
+	get_viewport().size_changed.connect(update_responsive_nav)
+	scale_opt.item_selected.connect(func(_idx: int) -> void: update_responsive_nav.call_deferred())
+	update_responsive_nav.call_deferred()
 
 	# ==================== VIEW 1: 3D LAB WORKBENCH ====================
 	_workbench_3d = Workbench3D.new()
@@ -630,3 +837,12 @@ func _sync_selector_states() -> void:
 		var active_ch = SimState.fg_selected_channel if "fg_selected_channel" in SimState else (SimState.fg_active_ch if "fg_active_ch" in SimState else 1)
 		var ch_idx := clampi(int(active_ch) - 1, 0, fg_ch_opt.item_count - 1)
 		fg_ch_opt.select(ch_idx)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var ke := event as InputEventKey
+		if ke.keycode == KEY_ESCAPE or ke.keycode == KEY_F10:
+			var modal := find_child("SettingsModalBackdrop", true, false) as Control
+			if modal != null:
+				modal.visible = not modal.visible
+				get_viewport().set_input_as_handled()

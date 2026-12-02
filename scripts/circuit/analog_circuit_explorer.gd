@@ -465,3 +465,4 @@ func _setup_milestone1_3d_layer() -> void:
 			if _arch_controller != null:
 				_arch_controller.reset_camera()
 		)
+		_arch_toolbar._set_mode(true)
