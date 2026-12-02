@@ -1118,3 +1118,9 @@ func _update_camera() -> void:
 	var cam_pos := _target + offset
 	if cam_pos.distance_squared_to(_target) > 0.00001:
 		_camera.look_at_from_position(cam_pos, _target, Vector3.UP)
+
+func _exit_tree() -> void:
+	if is_instance_valid(_sub_viewport):
+		for ch in _sub_viewport.get_children():
+			ch.free()
+		_sub_viewport.free()

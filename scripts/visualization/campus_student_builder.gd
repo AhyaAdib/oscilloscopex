@@ -3,6 +3,9 @@ extends RefCounted
 
 static var _chest_badge_tex: Texture2D = null
 
+static func clear_cache() -> void:
+	_chest_badge_tex = null
+
 static func build_student(parent: Node3D, variant: String = "man", is_seated: bool = true) -> Dictionary:
 	var av := Node3D.new()
 	parent.add_child(av)

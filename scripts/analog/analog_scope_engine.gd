@@ -86,7 +86,10 @@ static func process_chain(
 	# 2. Attenuator (N3_ATTENUATOR) + Probe Compensation RC Edge Effect & Preamp Gain (N4_PREAMP)
 	# Preamp scales attenuated signal by vertical sensitivity gain Av = probe_atten / volts_per_div
 	var div_factor := 1.0 / maxf(probe_atten, 1.0)
-	var preamp_gain := probe_atten / volts_per_div
+	var is_ch2_chain := absf(vert_pos_div - float(analog_cfg.get("ch2_vert_pos_div", -999.0))) < 1e-5 and absf(volts_per_div - float(view_cfg.get("ch2_volts_per_div", -999.0))) < 1e-5
+	var var_vernier: float = clampf(float(analog_cfg.get("ch2_var" if is_ch2_chain else "ch1_var", 1.0)), 0.4, 1.0)
+	var inv_sign: float = -1.0 if (is_ch2_chain and bool(analog_cfg.get("ch2_invert", false))) else 1.0
+	var preamp_gain := (probe_atten / volts_per_div) * var_vernier * inv_sign
 	var comp_state := 0.0
 	var comp_decay := exp(-safe_dt / 0.00008)
 

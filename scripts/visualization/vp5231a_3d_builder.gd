@@ -516,7 +516,9 @@ static func update_switch_visual(meta: Dictionary) -> void:
 	var count: int = maxi(meta["options"].size(), 2)
 	var idx: int = clampi(int(meta["index"]), 0, count - 1)
 	var frac := float(idx) / float(count - 1)
-	var offset := lerpf(-0.006, 0.006, frac)
+	var slot_w := float(meta.get("slot_w", 0.0))
+	var half_span := maxf((slot_w - 0.0068) * 0.5, 0.006) if slot_w > 0.0 else 0.006
+	var offset := lerpf(-half_span, half_span, frac)
 	if meta["vertical"]:
 		nub.position.y = -offset
 	else:

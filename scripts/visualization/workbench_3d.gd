@@ -1,8 +1,8 @@
 class_name Workbench3D
 extends SubViewportContainer
 
-const VOLTS_STEPS := [0.2, 0.5, 1.0, 2.0, 5.0]
-const TIME_STEPS := [0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.005]
+const VOLTS_STEPS := [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0]
+const TIME_STEPS := [0.0000002, 0.0000005, 0.000001, 0.000002, 0.000005, 0.00001, 0.00002, 0.00005, 0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5]
 
 const CAMERA_PRESETS := [
 	{"name": "1: Full Bench", "pos": Vector3(0.0, 0.28, 0.66), "target": Vector3(0.0, 0.08, 0.12)},
@@ -59,6 +59,8 @@ var _m_freq_spin: SpinBox
 var _m_off_spin: SpinBox
 var _m_res_lbl: Label
 var _preset_buttons: Array[Button] = []
+var _use_cs4125a := true
+var _scope_switch_btn: Button
 
 func _ready() -> void:
 	stretch = true
@@ -116,12 +118,14 @@ func _process(delta: float) -> void:
 
 func _build_3d_scene() -> void:
 	_crt_vp = SubViewport.new()
-	_crt_vp.size = Vector2i(480, 345)
+	_crt_vp.size = Vector2i(960, 690)
+	_crt_vp.msaa_2d = Viewport.MSAA_4X
 	_crt_vp.msaa_3d = Viewport.MSAA_DISABLED
 	_crt_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_crt_vp)
 
 	var crt_canvas := WaveformCanvas.new()
+	crt_canvas.is_3d_crt = true
 	crt_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_crt_vp.add_child(crt_canvas)
 
@@ -141,6 +145,11 @@ func _build_3d_scene() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.62, 0.65, 0.69, 1.0)
 	env.ambient_light_energy = 0.95
+	env.glow_enabled = true
+	env.glow_intensity = 0.55
+	env.glow_strength = 0.85
+	env.glow_bloom = 0.22
+	env.glow_hdr_threshold = 0.82
 	_world_env.environment = env
 	_main_vp.add_child(_world_env)
 
@@ -158,7 +167,7 @@ func _build_3d_scene() -> void:
 
 	_env_data = LabEnvironmentBuilder.build_studio_workbench(_main_vp)
 
-	_scope_data = VP5231A3DBuilder.build_oscilloscope(_main_vp, _crt_vp.get_texture())
+	_scope_data = CS4125A3DBuilder.build_oscilloscope(_main_vp, _crt_vp.get_texture()) if _use_cs4125a else VP5231A3DBuilder.build_oscilloscope(_main_vp, _crt_vp.get_texture())
 
 	_hover_ring = MeshInstance3D.new()
 	var torus := TorusMesh.new()
@@ -221,6 +230,22 @@ func _build_overlay_hud() -> void:
 		btn.pressed.connect(func() -> void: _apply_camera_preset(idx, false))
 		preset_bar.add_child(btn)
 		_preset_buttons.append(btn)
+		_scope_switch_btn = Button.new()
+	_scope_switch_btn.text = "Scope: KENWOOD CS-4125A"
+	_scope_switch_btn.tooltip_text = "Switch between KENWOOD CS-4125A and National VP-5231A"
+	_scope_switch_btn.pressed.connect(func() -> void:
+		_use_cs4125a = not _use_cs4125a
+		_scope_switch_btn.text = "Scope: KENWOOD CS-4125A" if _use_cs4125a else "Scope: National VP-5231A"
+		for k in ["root", "probe1", "probe2", "breadboard", "psu"]:
+			if _scope_data.has(k) and _scope_data[k] is Node:
+				(_scope_data[k] as Node).queue_free()
+		for ch in _main_vp.get_children():
+			if ch.name in ["Siglent_SDG1032X", "P6100_Probe_1", "P6100_Probe_2", "BreadboardRoot", "GWInstek_GPS3030D"]:
+				ch.queue_free()
+		_scope_data = CS4125A3DBuilder.build_oscilloscope(_main_vp, _crt_vp.get_texture()) if _use_cs4125a else VP5231A3DBuilder.build_oscilloscope(_main_vp, _crt_vp.get_texture())
+		_sync_visuals()
+	)
+	preset_bar.add_child(_scope_switch_btn)
 
 	_checklist_panel = PanelContainer.new()
 	_checklist_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -530,8 +555,8 @@ func _pick_hovered_control(local_pos: Vector2) -> void:
 		var p1_t := str(SimState.analog_config.get("probe1_tip", "FG_CH1"))
 		var p2_b := str(SimState.analog_config.get("probe2_bnc", "CH2"))
 		var p2_t := str(SimState.analog_config.get("probe2_tip", "FG_CH2"))
-		var mode_names: Array[String] = ["CH1 ONLY", "ALT (BOTH)", "CH2 ONLY"]
-		var m_str: String = mode_names[clampi(int(SimState.analog_config.get("vert_mode", 1)), 0, 2)]
+		var mode_names: Array[String] = ["CH1", "ALT", "CHOP", "ADD", "CH2"]
+		var m_str: String = mode_names[clampi(int(SimState.analog_config.get("vert_mode", 1)), 0, 4)]
 		_hud_label.text = "MODE:%s | P1[%s→%s] P2[%s→%s] | Ctrl+Drag: Pan | Right-Drag: Orbit" % [m_str, p1_b, p1_t, p2_b, p2_t]
 
 func _place_hover_ring(world_pos: Vector3, ring_scale: float) -> void:
@@ -641,7 +666,7 @@ func _set_knob_3d_value(ctrl: Dictionary, raw_val: float) -> void:
 
 	var pid: String = ctrl["param_id"]
 	match pid:
-		"intensity", "focus", "scale_illum", "trigger_level", "horiz_pos_div", "vert_pos_div", "probe_compensation":
+		"intensity", "focus", "scale_illum", "trigger_level", "horiz_pos_div", "vert_pos_div", "probe_compensation", "trace_rotation", "ch1_var", "ch2_var", "sweep_var":
 			SimState.set_analog_param(pid, snapped_v)
 		"ch2_pos":
 			SimState.set_analog_param("ch2_vert_pos_div", snapped_v)
@@ -680,12 +705,14 @@ func _cycle_switch_3d(ctrl: Dictionary) -> void:
 
 	var pid: String = ctrl["param_id"]
 	match pid:
-		"vert_mode":
-			SimState.set_analog_param("vert_mode", next_idx)
+		"vert_mode", "trig_mode", "trig_source":
+			SimState.set_analog_param(pid, next_idx)
 		"coupling":
-			SimState.set_analog_param("coupling", next_idx)
+			var c1_sim := (1 if next_idx == 0 else (2 if next_idx == 1 else 0)) if _use_cs4125a else next_idx
+			SimState.set_analog_param("coupling", c1_sim)
 		"ch2_coupling":
-			SimState.set_analog_param("ch2_coupling", next_idx)
+			var c2_sim := (1 if next_idx == 0 else (2 if next_idx == 1 else 0)) if _use_cs4125a else next_idx
+			SimState.set_analog_param("ch2_coupling", c2_sim)
 		"trigger_slope":
 			SimState.set_analog_param("trigger_slope", next_idx)
 		"persist_toggle":
@@ -711,6 +738,12 @@ func _toggle_button_3d(ctrl: Dictionary) -> void:
 		_update_hover_hud(ctrl)
 	elif pid == "fg_sel_ch2":
 		SimState.select_fg_channel(2)
+		_update_hover_hud(ctrl)
+	elif pid in ["xy_mode", "ch2_invert", "x10_mag"]:
+		var next_b := not bool(SimState.analog_config.get(pid, false))
+		SimState.set_analog_param(pid, next_b)
+		if ctrl.has("cap") and ctrl["cap"] != null:
+			(ctrl["cap"] as Node3D).position.z = 0.0020 if next_b else 0.0035
 		_update_hover_hud(ctrl)
 	elif pid == "psu_power_on":
 		var next_psu := not bool(SimState.analog_config.get("psu_power_on", true))
@@ -810,9 +843,11 @@ func _sync_visuals() -> void:
 			if pid == "vert_mode":
 				ctrl["index"] = int(SimState.analog_config.get("vert_mode", 1))
 			elif pid == "coupling":
-				ctrl["index"] = int(SimState.analog_config["coupling"])
+				var r1 := int(SimState.analog_config["coupling"])
+				ctrl["index"] = (0 if r1 == 1 else (1 if r1 == 2 else 2)) if _use_cs4125a else r1
 			elif pid == "ch2_coupling":
-				ctrl["index"] = int(SimState.analog_config.get("ch2_coupling", 0))
+				var r2 := int(SimState.analog_config.get("ch2_coupling", 0))
+				ctrl["index"] = (0 if r2 == 1 else (1 if r2 == 2 else 2)) if _use_cs4125a else r2
 			elif pid == "trigger_slope":
 				ctrl["index"] = int(SimState.analog_config["trigger_slope"])
 			elif pid == "probe_attenuation_switch":
@@ -853,3 +888,13 @@ func _clear_camera_preset_buttons() -> void:
 		for btn in _preset_buttons:
 			if is_instance_valid(btn) and "button_pressed" in btn:
 				btn.button_pressed = false
+
+func _exit_tree() -> void:
+	_scope_data.clear()
+	_env_data.clear()
+	_ring_mat = null
+	CampusStudentBuilder.clear_cache()
+	if is_instance_valid(_crt_vp):
+		_crt_vp.free()
+	if is_instance_valid(_main_vp):
+		_main_vp.free()

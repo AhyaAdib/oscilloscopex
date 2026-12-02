@@ -56,7 +56,16 @@ var view_config := {
 }
 
 var analog_config := {
-	"vert_mode": 1,             # 0 = CH1, 1 = ALT (CH1 + CH2), 2 = CH2
+	"vert_mode": 1,             # 0=CH1, 1=ALT, 2=CHOP, 3=ADD, 4=CH2
+	"ch2_invert": false,
+	"xy_mode": false,
+	"x10_mag": false,
+	"trig_mode": 0,             # 0=AUTO, 1=NORM, 2=FIX, 3=TV-F, 4=TV-L
+	"trig_source": 1,           # 0=VERT, 1=CH1, 2=CH2, 3=LINE, 4=EXT
+	"trace_rotation": 0.0,
+	"ch1_var": 1.0,             # 0.40..1.00 (1.00 = CAL detent)
+	"ch2_var": 1.0,             # 0.40..1.00 (1.00 = CAL detent)
+	"sweep_var": 1.0,           # 0.40..1.00 (1.00 = CAL detent)
 	"coupling": AnalogScopeEngine.CouplingMode.DC,
 	"ch2_coupling": AnalogScopeEngine.CouplingMode.DC,
 	"probe_attenuation": 1.0,
@@ -234,7 +243,9 @@ func _resolve_tip_signal(tip_tgt: String) -> Dictionary:
 	}
 
 func recompute() -> void:
-	var sweep_span: float = float(view_config["time_per_div"]) * 10.0
+	var sw_var: float = clampf(float(analog_config.get("sweep_var", 1.0)), 0.4, 1.0)
+	var mag_div: float = 10.0 if bool(analog_config.get("x10_mag", false)) else 1.0
+	var sweep_span: float = (float(view_config["time_per_div"]) / (sw_var * mag_div)) * 10.0
 	var sweep_samples: int = int(view_config["sample_count"])
 	var total_span := sweep_span * 3.0
 	var total_samples := sweep_samples * 3
