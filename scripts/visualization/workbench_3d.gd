@@ -70,6 +70,7 @@ func _ready() -> void:
 	_build_3d_scene()
 	_build_overlay_hud()
 	_build_onboarding_tutorial()
+	_setup_tactile_audio()
 	if has_node("/root/SimState"):
 		SimState.state_updated.connect(_sync_visuals)
 	_sync_visuals()
@@ -435,11 +436,19 @@ func _input(event: InputEvent) -> void:
 		if ke.pressed and not ke.echo and not (get_viewport().gui_get_focus_owner() is LineEdit):
 			var preset_idx := -1
 			match ke.keycode:
-				KEY_1, KEY_KP_1: preset_idx = 0
+				KEY_1, KEY_KP_1, KEY_0, KEY_KP_0, KEY_R: preset_idx = 0
 				KEY_2, KEY_KP_2: preset_idx = 1
 				KEY_3, KEY_KP_3: preset_idx = 2
 				KEY_4, KEY_KP_4: preset_idx = 3
 				KEY_5, KEY_KP_5: preset_idx = 4
+				KEY_H, KEY_F1:
+					if _tut_overlay != null:
+						if _tut_overlay.visible:
+							_close_onboarding_tutorial()
+						else:
+							start_onboarding_tutorial()
+					get_viewport().set_input_as_handled()
+					return
 			if preset_idx >= 0 and preset_idx < CAMERA_PRESETS.size():
 				_apply_camera_preset(preset_idx, false)
 				get_viewport().set_input_as_handled()
@@ -654,6 +663,8 @@ func _finish_probe_drop(local_pos: Vector2) -> void:
 
 	_hover_ring.visible = false
 	var prefix := "probe1_" if _dragging_probe_idx == 1 else "probe2_"
+	if nearest_key != "":
+		_play_tactile_click(520.0, 0.030, 0.26)
 	if _dragging_probe_kind == "bnc":
 		SimState.set_analog_param(prefix + "bnc", nearest_key if nearest_key != "" else "UNPLUGGED")
 	elif _dragging_probe_kind == "tip":
@@ -689,7 +700,10 @@ func _set_knob_3d_value(ctrl: Dictionary, raw_val: float) -> void:
 	var max_v: float = float(ctrl["max"])
 	var step_v: float = float(ctrl["step"])
 	var snapped_v := snappedf(clampf(raw_val, min_v, max_v), step_v)
+	var prev_v: float = float(ctrl.get("value", snapped_v))
 	ctrl["value"] = snapped_v
+	if not is_equal_approx(prev_v, snapped_v):
+		_play_tactile_click(1150.0, 0.012, 0.14)
 
 	var norm := clampf((snapped_v - min_v) / maxf(max_v - min_v, 1e-6), 0.0, 1.0)
 	var rotor: Node3D = ctrl["rotor"]
@@ -733,6 +747,7 @@ func _cycle_switch_3d(ctrl: Dictionary) -> void:
 	var next_idx := (int(ctrl["index"]) + 1) % opts.size()
 	ctrl["index"] = next_idx
 	VP5231A3DBuilder.update_switch_visual(ctrl)
+	_play_tactile_click(780.0, 0.022, 0.22)
 	_update_hover_hud(ctrl)
 
 	var pid: String = ctrl["param_id"]
@@ -757,6 +772,7 @@ func _cycle_switch_3d(ctrl: Dictionary) -> void:
 
 func _toggle_button_3d(ctrl: Dictionary) -> void:
 	var pid: String = ctrl["param_id"]
+	_play_tactile_click(620.0, 0.026, 0.24)
 	if pid == "power_on":
 		var next_on := not bool(SimState.view_config.get("power_on", true))
 		SimState.set_view_param("power_on", next_on)
@@ -968,9 +984,9 @@ func _build_onboarding_tutorial() -> void:
 	_tut_overlay.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_tut_overlay.custom_minimum_size = Vector2(390, 0)
 	_tut_overlay.offset_left = -410
-	_tut_overlay.offset_top = -235
+	_tut_overlay.offset_top = -272
 	_tut_overlay.offset_right = -18
-	_tut_overlay.offset_bottom = -52
+	_tut_overlay.offset_bottom = -82
 	_tut_overlay.visible = false
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.06, 0.09, 0.13, 0.96)
@@ -1073,3 +1089,36 @@ func _close_onboarding_tutorial() -> void:
 	var tw := create_tween()
 	tw.tween_property(_tut_overlay, "modulate:a", 0.0, 0.16)
 	tw.tween_callback(func() -> void: _tut_overlay.visible = false)
+
+
+var tactile_sfx_enabled := true
+var _sfx_player: AudioStreamPlayer
+var _sfx_gen: AudioStreamGenerator
+
+func _setup_tactile_audio() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://user_prefs.cfg") == OK:
+		tactile_sfx_enabled = bool(cfg.get_value("audio", "tactile_sfx", true))
+	_sfx_gen = AudioStreamGenerator.new()
+	_sfx_gen.mix_rate = 22050.0
+	_sfx_gen.buffer_length = 0.08
+	_sfx_player = AudioStreamPlayer.new()
+	_sfx_player.stream = _sfx_gen
+	_sfx_player.volume_db = -8.0
+	add_child(_sfx_player)
+
+func _play_tactile_click(freq_hz: float, dur_sec: float, gain: float) -> void:
+	if not tactile_sfx_enabled or _sfx_player == null:
+		return
+	if not _sfx_player.playing:
+		_sfx_player.play()
+	var pb := _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if pb == null:
+		return
+	var sr := 22050.0
+	var count := mini(int(dur_sec * sr), pb.get_frames_available())
+	for i in range(count):
+		var t := float(i) / sr
+		var env := exp(-t * 140.0)
+		var s := sin(TAU * freq_hz * t) * env * gain
+		pb.push_frame(Vector2(s, s))

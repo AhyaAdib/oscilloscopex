@@ -277,8 +277,24 @@ func _build_workspace() -> void:
 	)
 	scale_row.add_child(scale_opt)
 
+	var sfx_chk := CheckBox.new()
+	sfx_chk.text = "Tactile Knob, Switch & Probe Click Audio"
+	var saved_sfx := true
+	if cfg.load("user://user_prefs.cfg") == OK:
+		saved_sfx = bool(cfg.get_value("audio", "tactile_sfx", true))
+	sfx_chk.button_pressed = saved_sfx
+	sfx_chk.toggled.connect(func(on: bool) -> void:
+		var c := ConfigFile.new()
+		c.load("user://user_prefs.cfg")
+		c.set_value("audio", "tactile_sfx", on)
+		c.save("user://user_prefs.cfg")
+		if _workbench_3d != null:
+			_workbench_3d.set("tactile_sfx_enabled", on)
+	)
+	s_vbox.add_child(sfx_chk)
+
 	var help_lbl := Label.new()
-	help_lbl.text = "Quick Shortcuts:\n• Keys 1–5: Switch 3D Workbench Camera Presets\n• Left-Drag: Turn Knobs / Plug Probes & Tips\n• Right-Drag: Orbit Camera  |  Middle / Ctrl+Drag: Pan\n• Mouse Wheel: Zoom Camera or Step Hovered Knob"
+	help_lbl.text = "Quick Shortcuts:\n• Keys 1–5: Camera Presets  |  R / 0: Reset View  |  H / F1: Guide\n• Left-Drag: Turn Knobs / Plug Probes & Tips\n• Right-Drag: Orbit Camera  |  Middle / Ctrl+Drag: Pan\n• Mouse Wheel: Zoom Camera or Step Hovered Knob"
 	help_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help_lbl.add_theme_color_override("font_color", Color(0.80, 0.86, 0.92, 1.0))
 	s_vbox.add_child(help_lbl)

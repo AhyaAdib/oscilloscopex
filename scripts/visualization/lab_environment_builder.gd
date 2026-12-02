@@ -14,7 +14,7 @@ const LAB_THEMES := [
 		"amb_energy": 0.22,
 		"key_col": Color(0.65, 0.74, 0.90),
 		"key_energy": 0.30,
-		"key_rot": Vector3(-0.75, 0.55, 0.0),
+		"key_rot": Vector3(-1.05, 0.22, 0.0),
 		"lamp_on": true,
 		"lamp_col": Color(1.0, 0.80, 0.52),
 		"lamp_energy": 2.60

@@ -178,7 +178,7 @@ static func build_oscilloscope(parent: Node, crt_texture: ViewportTexture) -> Di
 	_add_box(root, "HdrCH1", Vector3(0.046, 0.006, 0.001), Vector3(c1x - 0.014, 0.128, fz + 0.0036), _mat(COL_SKY_BLUE, 0.42, 0.05))
 	_add_label_3d(root, "CH1 or Y", Vector3(c1x - 0.014, 0.128, fz + 0.0045), 12, Color(0.98, 0.99, 1.0))
 
-	_add_rotary_knob_3d(root, "vert_pos_div", "POSITION", Vector3(c1x, 0.1135, fz + 0.004), 0.0062, COL_KNOB, -4.0, 4.0, 0.1, 1.2, [], interactables)
+	_add_rotary_knob_3d(root, "vert_pos_div", "POSITION", Vector3(c1x, 0.1095, fz + 0.004), 0.0058, COL_KNOB, -4.0, 4.0, 0.1, 1.2, [], interactables)
 	_add_label_3d(root, "VOLTS/DIV", Vector3(c1x, 0.0975, fz + 0.0044), 11, COL_INK)
 	_add_volts_dial_with_numbers(root, Vector3(c1x, 0.0725, fz + 0.0036), 0.0210)
 	_add_rotary_knob_3d(root, "volts_per_div", "CH1 VOLTS/DIV (Outer)", Vector3(c1x, 0.0725, fz + 0.0042), 0.0126, COL_KNOB, 0.0, 9.0, 1.0, 7.0, VOLTS_LABELS, interactables, false)
@@ -194,7 +194,7 @@ static func build_oscilloscope(parent: Node, crt_texture: ViewportTexture) -> Di
 	_add_box(root, "HdrCH2", Vector3(0.046, 0.006, 0.001), Vector3(c2x - 0.014, 0.128, fz + 0.0036), _mat(COL_SKY_BLUE, 0.42, 0.05))
 	_add_label_3d(root, "CH2 or X", Vector3(c2x - 0.014, 0.128, fz + 0.0045), 12, Color(0.98, 0.99, 1.0))
 
-	_add_rotary_knob_3d(root, "ch2_pos", "POSITION", Vector3(c2x, 0.1135, fz + 0.004), 0.0062, COL_KNOB, -4.0, 4.0, 0.1, -1.5, [], interactables)
+	_add_rotary_knob_3d(root, "ch2_pos", "POSITION", Vector3(c2x, 0.1095, fz + 0.004), 0.0058, COL_KNOB, -4.0, 4.0, 0.1, -1.5, [], interactables)
 	_add_label_3d(root, "VOLTS/DIV", Vector3(c2x, 0.0975, fz + 0.0044), 11, COL_INK)
 	_add_volts_dial_with_numbers(root, Vector3(c2x, 0.0725, fz + 0.0036), 0.0210)
 	_add_rotary_knob_3d(root, "ch2_volts", "CH2 VOLTS/DIV (Outer)", Vector3(c2x, 0.0725, fz + 0.0042), 0.0126, COL_KNOB, 0.0, 9.0, 1.0, 7.0, VOLTS_LABELS, interactables, false)
@@ -210,8 +210,8 @@ static func build_oscilloscope(parent: Node, crt_texture: ViewportTexture) -> Di
 	_add_box(root, "HdrHoriz", Vector3(0.068, 0.006, 0.001), Vector3(c3x, 0.128, fz + 0.0036), _mat(COL_SKY_BLUE, 0.42, 0.05))
 	_add_label_3d(root, "HORIZONTAL", Vector3(c3x, 0.128, fz + 0.0045), 12, Color(0.98, 0.99, 1.0))
 
-	_add_rotary_knob_3d(root, "horiz_pos_div", "POSITION", Vector3(c3x - 0.019, 0.1135, fz + 0.004), 0.0062, COL_KNOB, -5.0, 5.0, 0.1, 0.0, [], interactables)
-	_add_rotary_knob_3d(root, "sweep_var", "VARIABLE", Vector3(c3x + 0.019, 0.1135, fz + 0.004), 0.0062, COL_KNOB, 0.40, 1.00, 0.02, 1.00, [], interactables)
+	_add_rotary_knob_3d(root, "horiz_pos_div", "POSITION", Vector3(c3x - 0.019, 0.1095, fz + 0.004), 0.0058, COL_KNOB, -5.0, 5.0, 0.1, 0.0, [], interactables)
+	_add_rotary_knob_3d(root, "sweep_var", "VARIABLE", Vector3(c3x + 0.019, 0.1095, fz + 0.004), 0.0058, COL_KNOB, 0.40, 1.00, 0.02, 1.00, [], interactables)
 	_add_label_3d(root, "CAL", Vector3(c3x + 0.031, 0.101, fz + 0.0044), 9, COL_INK)
 
 	_add_label_3d(root, "TIME/DIV", Vector3(c3x, 0.0975, fz + 0.0044), 11, COL_INK)
